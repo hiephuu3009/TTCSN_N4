@@ -631,8 +631,7 @@ function login(prefillEmail = '') {
     render();
 }
 
-function reg(mode = 'choose') {
-    S.regMode = mode === 'email' ? 'email' : 'choose';
+function reg() {
     S.oneTapDismissed = false;
     S.tab = 'register';
     closeM();
@@ -691,84 +690,52 @@ function oneTapHtml() {
    5. GIAO DIỆN TRANG ĐĂNG KÝ (THEO MẪU)
 ======================================== */
 function authRegisterPage() {
-    if (S.regMode === 'email') {
-        return `
-            <section class="auth-page">
-                <div class="auth-card">
-                    <button type="button" class="auth-back" onclick="reg('choose')">← Chọn phương thức đăng ký khác</button>
-
-                    <div class="auth-head">
-                        <h2>Đăng ký <span class="auth-brand">JobWeb</span></h2>
-                        <p class="auth-sub">Tạo tài khoản bằng Email để tìm việc làm hoặc đăng tin tuyển dụng.</p>
-                    </div>
-
-                    <form id="f" class="auth-form">
-                        <label>
-                            <span class="fl">Vai trò tham gia</span>
-                            <select name="role">
-                                <option>Ứng viên</option>
-                                <option>Nhà tuyển dụng</option>
-                            </select>
-                        </label>
-
-                        <label>
-                            <span class="fl">Họ và tên</span>
-                            <input name="name" type="text" placeholder="Nhập họ và tên" required>
-                        </label>
-
-                        <label>
-                            <span class="fl">Email</span>
-                            <input name="email" type="email" placeholder="Nhập địa chỉ email" required>
-                        </label>
-
-                        <label>
-                            <span class="fl">Số điện thoại</span>
-                            <input name="phone" type="text" placeholder="VD: 0912345678" required>
-                        </label>
-
-                        <label>
-                            <span class="fl">Mật khẩu</span>
-                            <input name="pw" type="password" placeholder="Tối thiểu 8 ký tự, chữ hoa, thường, số, ký tự đặc biệt" required>
-                        </label>
-
-                        <label>
-                            <span class="fl">Xác nhận mật khẩu</span>
-                            <input name="pw2" type="password" placeholder="Nhập lại mật khẩu" required>
-                        </label>
-
-                        <button type="submit" class="b auth-submit">Đăng ký tài khoản</button>
-                    </form>
-
-                    <div class="auth-sep"><span>Hoặc đăng ký nhanh với</span></div>
-                    <div class="auth-social-pair">
-                        <button type="button" class="auth-pill-btn" onclick="social('google')">
-                            ${SOCIAL_ICON.google}
-                            <span>Google (Gmail)</span>
-                        </button>
-                        <button type="button" class="auth-pill-btn" onclick="social('facebook')">
-                            ${SOCIAL_ICON.facebook}
-                            <span>Facebook</span>
-                        </button>
-                    </div>
-
-                    <p class="auth-switch">
-                        Bạn đã có tài khoản?
-                        <button type="button" class="auth-link" onclick="login()">Đăng nhập ngay</button>
-                    </p>
-                </div>
-
-                ${oneTapHtml()}
-            </section>
-        `;
-    }
-
     return `
         <section class="auth-page">
-            <div class="auth-card auth-card-choice">
+            <div class="auth-card">
                 <div class="auth-head">
                     <h2>Đăng ký <span class="auth-brand">JobWeb</span></h2>
-                    <p class="auth-sub">Tạo tài khoản miễn phí, tìm kiếm hàng ngàn cơ hội việc làm hấp dẫn.</p>
+                    <p class="auth-sub">Tạo tài khoản miễn phí để tìm việc làm hoặc đăng tin tuyển dụng.</p>
                 </div>
+
+                <form id="f" class="auth-form">
+                    <label>
+                        <span class="fl">Vai trò tham gia</span>
+                        <select name="role">
+                            <option>Ứng viên</option>
+                            <option>Nhà tuyển dụng</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        <span class="fl">Họ và tên</span>
+                        <input name="name" type="text" placeholder="Nhập họ và tên" required>
+                    </label>
+
+                    <label>
+                        <span class="fl">Email</span>
+                        <input name="email" type="email" placeholder="Nhập địa chỉ email" required>
+                    </label>
+
+                    <label>
+                        <span class="fl">Số điện thoại</span>
+                        <input name="phone" type="text" placeholder="VD: 0912345678" required>
+                    </label>
+
+                    <label>
+                        <span class="fl">Mật khẩu</span>
+                        <input name="pw" type="password" placeholder="Tối thiểu 8 ký tự, chữ hoa, thường, số, ký tự đặc biệt" required>
+                    </label>
+
+                    <label>
+                        <span class="fl">Xác nhận mật khẩu</span>
+                        <input name="pw2" type="password" placeholder="Nhập lại mật khẩu" required>
+                    </label>
+
+                    <button type="submit" class="b auth-submit">Đăng ký tài khoản</button>
+                </form>
+
+                <div class="auth-sep"><span>Hoặc đăng ký bằng</span></div>
 
                 <div class="auth-method-stack">
                     <button type="button" class="auth-pill-btn auth-pill-full" onclick="social('google')">
@@ -781,13 +748,6 @@ function authRegisterPage() {
                         <span>Đăng ký bằng Facebook</span>
                     </button>
                 </div>
-
-                <div class="auth-sep"><span>Hoặc</span></div>
-
-                <button type="button" class="auth-pill-btn auth-pill-full" onclick="reg('email')">
-                    ${MAIL_ICON}
-                    <span>Đăng ký bằng Email</span>
-                </button>
 
                 <p class="auth-switch">
                     Bạn đã có tài khoản?
@@ -849,7 +809,7 @@ function authLoginPage() {
 
                 <p class="auth-switch">
                     Bạn chưa có tài khoản?
-                    <button type="button" class="auth-link" onclick="reg('choose')">Đăng ký ngay</button>
+                    <button type="button" class="auth-link" onclick="reg()">Đăng ký ngay</button>
                 </p>
 
                 <div class="auth-help">
@@ -1318,7 +1278,7 @@ function showOauthInfo(kind) {
 function authMount() {
     clearInterval(window._lockTimer);
 
-    if (S.tab === 'register' && S.regMode === 'email') {
+    if (S.tab === 'register') {
         mountRegisterForm();
     } else if (S.tab === 'login') {
         mountLoginForm();
