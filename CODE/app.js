@@ -1,10 +1,10 @@
-$('#M').onclick = e => {
+$('#M').ondblclick = e => {
     if (e.target.id == 'M') {
         closeM();
     }
 };
 
-$('#A').onclick = e => {
+$('#A').ondblclick = e => {
     if (e.target.id == 'A') {
         closeA();
     }
