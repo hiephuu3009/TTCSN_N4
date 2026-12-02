@@ -6,13 +6,25 @@ const isSaved = id => D.saved.some(s =>
     s.uid == S.u?.id && s.jid == id
 );
 
-const salOk = j => !S.sal || (
-    S.sal == 'lt'
-        ? j.salary < 10
-        : S.sal == 'mid'
-        ? j.salary >= 10 && j.salary <= 20
-        : j.salary > 20
-);
+const salOk = j => {
+    const s = (S.sal || '').trim().toLowerCase();
+    if (!s) return true;
+    const num = x => parseFloat(x.replace(',', '.'));
+    let m;
+    if ((m = s.match(/^(\d+(?:[.,]\d+)?)\s*[-–~]\s*(\d+(?:[.,]\d+)?)/))) {
+        return j.salary >= num(m[1]) && j.salary <= num(m[2]);
+    }
+    if ((m = s.match(/^(?:dưới|<)\s*(\d+(?:[.,]\d+)?)/))) return j.salary < num(m[1]);
+    if ((m = s.match(/^(?:trên|>)\s*(\d+(?:[.,]\d+)?)/))) return j.salary > num(m[1]);
+    if ((m = s.match(/^(?:đến|<=)\s*(\d+(?:[.,]\d+)?)/))) return j.salary <= num(m[1]);
+    if ((m = s.match(/(?:từ|>=)?\s*(\d+(?:[.,]\d+)?)/))) return j.salary >= num(m[1]);
+    return false;
+};
+
+const matchF = (val, filter) => {
+    const f = (filter || '').trim().toLowerCase();
+    return !f || String(val || '').toLowerCase().includes(f);
+};
 
 const chips = j => `
     <div class="chips">
@@ -46,13 +58,15 @@ const jc = j => `
         ${chips(j)}
 
         <div class="jc-ft">
-            <span class="m">Hạn nộp: ${esc(j.dl)}</span>
+            <span class="jc-dl">Hạn nộp: ${esc(j.dl)}</span>
             <div class="row">
-                ${S.u?.role == 'seeker' ? `
-                    <button class="b2 btn-sm" onclick="toggleSave(${j.id})">
-                        ${isSaved(j.id) ? 'Đã lưu' : 'Lưu tin'}
-                    </button>
-                ` : ''}
+                ${S.u?.role == 'seeker' ? (
+                    isSaved(j.id)
+                        ? (S.tab == 'saved'
+                            ? `<button class="b2 btn-sm" onclick="toggleSave(${j.id})">Bỏ lưu</button>`
+                            : `<span class="b2 btn-sm saved-lbl">Đã lưu</span>`)
+                        : `<button class="b2 btn-sm" onclick="toggleSave(${j.id})">Lưu tin</button>`
+                ) : ''}
                 <button class="b btn-sm" onclick="detail(${j.id})">Xem chi tiết</button>
             </div>
         </div>
@@ -60,24 +74,71 @@ const jc = j => `
 `;
 
 function list() {
-    const q = S.q.toLowerCase();
+    const q = S.q.trim().toLowerCase();
 
     const r = vis().filter(j =>
         (j.title + j.company + j.desc).toLowerCase().includes(q)
-        && (!S.loc || j.loc == S.loc)
-        && (!S.type || j.type == S.type)
-        && salOk(j) && (!S.ind || j.ind == S.ind) && (!S.exp || j.exp == S.exp)
+        && matchF(j.loc, S.loc)
+        && matchF(j.type, S.type)
+        && salOk(j)
+        && matchF(j.ind, S.ind)
+        && matchF(j.exp, S.exp)
     );
 
     $('#list').innerHTML = r.length
         ? r.map(jc).join('')
         : '<div class="empty-state">Không tìm thấy vị trí tuyển dụng phù hợp với bộ lọc hiện tại.</div>';
+
+    return r;
 }
 
 const setF = (k, v) => {
     S[k] = v;
     list();
 };
+
+function clrF(k, btn) {
+    S[k] = '';
+    const inp = btn.previousElementSibling;
+    if (inp) {
+        inp.value = '';
+        inp.focus();
+    }
+    list();
+}
+
+function resetFilters() {
+    S.q = S.loc = S.type = S.sal = S.ind = S.exp = '';
+    closeM();
+    render();
+}
+
+function searchJobs() {
+    S.q = ($('#fq')?.value || '').trim();
+    const r = list();
+
+    if (!r.length) {
+        const hasExtra = S.loc || S.type || S.sal || S.ind || S.exp;
+        modal(`
+            <div class="confirm-box cf danger">
+                <div class="cf-ic">${IC.warn}</div>
+                <h3>Không tìm thấy kết quả</h3>
+                <p class="cf-m">
+                    ${S.q
+                        ? `Không có công việc hoặc công ty nào phù hợp với "<b>${esc(S.q)}</b>"${hasExtra ? ' và bộ lọc đã chọn' : ''}.`
+                        : 'Không có công việc hoặc công ty nào phù hợp với bộ lọc đã chọn.'}
+                </p>
+                <div class="row">
+                    <button type="button" class="b2" onclick="resetFilters()">Xóa bộ lọc</button>
+                    <button type="button" class="b" onclick="closeM()">Đóng</button>
+                </div>
+            </div>
+        `);
+        return;
+    }
+
+    $('.sec-head')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 function detail(id, r) {
     const j = J(id), e = U(j.eid).company || {}, ex = expired(j);
@@ -87,43 +148,109 @@ function detail(id, r) {
         save();
     }
 
+    const rawSite = (e.site || '').trim();
+    const siteHref = /^https?:\/\//i.test(rawSite)
+        ? rawSite
+        : (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(rawSite) ? 'https://' + rawSite : '');
+
     modal(`
-        <div class="md-hd">
-            <div>
-                <h3 style="margin:0">${esc(j.title)}</h3>
-                <p class="co" style="margin:4px 0 0">${esc(j.company)} ${U(j.eid).ok ? '<span class="v-tick">✓</span>' : ''}</p>
+        <div class="jd">
+            <div class="jd-hd">
+                <div class="jd-hd-main">
+                    ${coBadge(j)}
+                    <div class="jd-title-wrap">
+                        <h3>${esc(j.title)}</h3>
+                        <div class="jd-sub">
+                            <span class="co">${esc(j.company)} ${U(j.eid).ok ? '<span class="v-tick" title="Nhà tuyển dụng đã xác thực">✓</span>' : ''}</span>
+                            <span class="jd-dot">•</span>
+                            ${ex
+                                ? '<span class="tag no">Đã hết hạn</span>'
+                                : '<span class="jd-live">Đang tuyển</span>'}
+                        </div>
+                    </div>
+                </div>
+                <button type="button" class="md-x" onclick="closeM()" aria-label="Đóng">✕</button>
             </div>
-            <button type="button" class="md-x" onclick="closeM()" aria-label="Đóng">✕</button>
-        </div>
 
-        <div class="jd-summary">
-            <span class="sal">${j.salary} triệu/tháng</span>
-            <span class="m">Hạn nộp: <b>${esc(j.dl)}</b> ${ex ? '<span class="tag no">Đã hết hạn</span>' : ''}</span>
-        </div>
+            <div class="jd-body">
+                <div class="jd-meta-grid">
+                    <div class="jd-mi jd-mi-sal">
+                        <span class="jd-mi-ic">${IC.dollar}</span>
+                        <div class="jd-mi-tx">
+                            <span class="jd-mi-l">Mức lương</span>
+                            <b>${j.salary} triệu/tháng</b>
+                        </div>
+                    </div>
+                    <div class="jd-mi">
+                        <span class="jd-mi-ic">${IC.pin}</span>
+                        <div class="jd-mi-tx">
+                            <span class="jd-mi-l">Địa điểm</span>
+                            <b>${esc(j.loc)}</b>
+                        </div>
+                    </div>
+                    <div class="jd-mi">
+                        <span class="jd-mi-ic">${IC.award}</span>
+                        <div class="jd-mi-tx">
+                            <span class="jd-mi-l">Kinh nghiệm</span>
+                            <b>${esc(j.exp)}</b>
+                        </div>
+                    </div>
+                    <div class="jd-mi">
+                        <span class="jd-mi-ic">${IC.clock}</span>
+                        <div class="jd-mi-tx">
+                            <span class="jd-mi-l">Hình thức</span>
+                            <b>${esc(j.type)}</b>
+                        </div>
+                    </div>
+                    <div class="jd-mi">
+                        <span class="jd-mi-ic">${IC.grid}</span>
+                        <div class="jd-mi-tx">
+                            <span class="jd-mi-l">Ngành nghề</span>
+                            <b>${esc(j.ind)}</b>
+                        </div>
+                    </div>
+                    <div class="jd-mi ${ex ? 'jd-mi-exp' : ''}">
+                        <span class="jd-mi-ic">${IC.calendar}</span>
+                        <div class="jd-mi-tx">
+                            <span class="jd-mi-l">Hạn nộp hồ sơ</span>
+                            <b>${esc(j.dl)}</b>
+                        </div>
+                    </div>
+                </div>
 
-        ${chips(j)}
+                <div class="jd-sec">
+                    <h4 class="jd-sh">${IC.file} Mô tả công việc</h4>
+                    <div class="jd-content"><pre>${esc(j.desc)}</pre></div>
+                </div>
 
-        <div class="jd-sec">
-            <h4 class="sh">Mô tả công việc</h4>
-            <pre>${esc(j.desc)}</pre>
-        </div>
-        <div class="jd-sec">
-            <h4 class="sh">Yêu cầu ứng viên</h4>
-            <pre>${esc(j.req)}</pre>
-        </div>
-        <div class="jd-sec">
-            <h4 class="sh">Quyền lợi</h4>
-            <pre>${esc(j.ben || 'Theo thỏa thuận')}</pre>
-        </div>
-        <div class="jd-sec">
-            <h4 class="sh">Thông tin doanh nghiệp</h4>
-            <pre>${esc(e.desc || 'Chưa cập nhật mô tả.')}${e.addr ? '\nĐịa chỉ: ' + esc(e.addr) : ''}${e.site ? '\nWebsite: ' + esc(e.site) : ''}</pre>
-        </div>
+                <div class="jd-sec">
+                    <h4 class="jd-sh">${IC.check} Yêu cầu ứng viên</h4>
+                    <div class="jd-content"><pre>${esc(j.req)}</pre></div>
+                </div>
 
-        <div class="row md-ft">
-            <button class="b2" onclick="closeM()">Đóng</button>
-            ${S.u?.role == 'seeker' ? `<button class="b2" onclick="toggleSave(${id});detail(${id},1)">${isSaved(id) ? 'Bỏ lưu' : 'Lưu việc làm'}</button>` : ''}
-            ${ex ? '' : `<button class="b" onclick="apply(${id})">Ứng tuyển ngay</button>`}
+                <div class="jd-sec">
+                    <h4 class="jd-sh">${IC.gift} Quyền lợi</h4>
+                    <div class="jd-content"><pre>${esc(j.ben || 'Theo thỏa thuận')}</pre></div>
+                </div>
+
+                <div class="jd-sec">
+                    <h4 class="jd-sh">${IC.building} Thông tin doanh nghiệp</h4>
+                    <div class="jd-co-card">
+                        <div class="jd-co-desc"><pre>${esc(e.desc || 'Chưa cập nhật mô tả.')}</pre></div>
+                        ${(e.addr || rawSite) ? `
+                            <div class="jd-co-info">
+                                ${e.addr ? `<div class="jd-co-row">${IC.pin} <span><b>Địa chỉ:</b> ${esc(e.addr)}</span></div>` : ''}
+                                ${rawSite ? `<div class="jd-co-row">${IC.globe} <span><b>Website:</b> ${siteHref ? `<a href="${esc(siteHref)}" target="_blank" rel="noopener noreferrer">${esc(rawSite)}</a>` : esc(rawSite)}</span></div>` : ''}
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            </div>
+
+            <div class="row jd-ft">
+                <button type="button" class="b2" onclick="closeM()">Đóng</button>
+                ${ex ? '' : `<button type="button" class="b" onclick="apply(${id})">${IC.send} Ứng tuyển ngay</button>`}
+            </div>
         </div>
     `);
 }
@@ -175,5 +302,5 @@ function apply(id) {
         save();
         closeM();
         toast('Nộp hồ sơ thành công');
-    });
+    }, 'Ứng tuyển');
 }

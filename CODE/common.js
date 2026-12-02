@@ -26,7 +26,13 @@ const IC = {
     user: `<svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
     file: `<svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`,
     send: `<svg class="ic" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
-    briefcase: `<svg class="ic" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>`
+    briefcase: `<svg class="ic" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>`,
+    calendar: `<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+    globe: `<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+    gift: `<svg class="ic" viewBox="0 0 24 24"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>`,
+    dollar: `<svg class="ic" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`,
+    upload: `<svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`,
+    printer: `<svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`
 };
 
 const toast = m => {
@@ -130,7 +136,7 @@ function modal(h) {
     $('#M').hidden = 0;
 }
 
-function form(title, fs, v, cb) {
+function form(title, fs, v, cb, ok) {
     modal(`
         <form id="f">
             <div class="md-hd">
@@ -138,35 +144,51 @@ function form(title, fs, v, cb) {
                 <button type="button" class="md-x" onclick="closeM()" aria-label="Đóng">✕</button>
             </div>
 
-            ${fs.map(f => `
+            ${fs.map(f => {
+                const freeSelect = f.o?.includes('Khác');
+                const val = v[f.k] ?? (freeSelect ? f.o[0] : '');
+
+                return `
                 <label>
                     <span class="fl">${f.l}</span>
 
-                    ${f.o
+                    ${freeSelect
+                        ? `<input
+                            name="${f.k}"
+                            list="mf-${f.k}"
+                            value="${esc(val)}"
+                            placeholder="Chọn hoặc nhập ${f.l.toLowerCase()}..."
+                            onfocus="this.select()"
+                            required
+                        >
+                        <datalist id="mf-${f.k}">
+                            ${f.o.filter(o => o != 'Khác').map(o => `<option value="${esc(o)}">`).join('')}
+                        </datalist>`
+
+                        : f.o
                         ? `<select name="${f.k}">
                             ${f.o.map(o => `
-                                <option ${o == v[f.k] ? 'selected' : ''}>
-                                    ${o}
-                                </option>
+                                <option ${o == val ? 'selected' : ''}>${o}</option>
                             `).join('')}
                         </select>`
 
                         : f.t == 'img' ? imgField(f, v) : f.t == 'ta'
-                        ? `<textarea name="${f.k}">${esc(v[f.k])}</textarea>`
+                        ? `<textarea name="${f.k}">${esc(val)}</textarea>`
 
                         : `<input
                             name="${f.k}"
                             type="${f.t || 'text'}"
-                            value="${esc(v[f.k])}"
+                            value="${esc(val)}"
                             ${f.r ? 'required' : ''}
                         >`
                     }
                 </label>
-            `).join('')}
+            `;
+            }).join('')}
 
             <div class="row md-ft">
                 <button type="button" class="b2" onclick="closeM()">Hủy</button>
-                <button type="submit" class="b">${/^Đăng|^Tiếp/.test(title) ? 'Xác nhận' : 'Lưu thay đổi'}</button>
+                <button type="submit" class="b">${ok || (/^Đăng|^Tiếp/.test(title) ? 'Xác nhận' : 'Lưu thay đổi')}</button>
             </div>
         </form>
     `);
@@ -185,30 +207,55 @@ const TABS = {
     seeker: [
         ['saved', 'Việc đã lưu'],
         ['apps', 'Hồ sơ ứng tuyển'],
-        ['cvs', 'CV của tôi'],
-        ['profile', 'Cá nhân'],
-        ['trash', 'Thùng rác']
+        ['cvs', 'CV của tôi']
     ],
 
     employer: [
         ['company', 'Công ty'],
         ['myjobs', 'Tin tuyển dụng'],
-        ['cands', 'Ứng viên'],
-        ['trash', 'Thùng rác']
+        ['cands', 'Ứng viên']
     ],
 
     admin: [
         ['users', 'Người dùng'],
         ['emps', 'Nhà tuyển dụng'],
         ['jobs', 'Kiểm duyệt tin'],
-        ['stats', 'Thống kê'],
-        ['trash', 'Thùng rác']
+        ['stats', 'Thống kê']
     ]
 };
+
+const ACC_MENU = {
+    seeker: [
+        ['profile', 'Cá nhân', 'user'],
+        ['trash', 'Thùng rác', 'trash']
+    ],
+    employer: [
+        ['company', 'Hồ sơ công ty', 'building'],
+        ['trash', 'Thùng rác', 'trash']
+    ],
+    admin: [
+        ['trash', 'Thùng rác', 'trash']
+    ]
+};
+
+function toggleAccMenu(e) {
+    e.stopPropagation();
+    const m = $('#acc-menu');
+    if (m) m.hidden = !m.hidden;
+}
+
+document.addEventListener('click', e => {
+    const m = $('#acc-menu');
+    if (m && !m.hidden && !e.target.closest('.navav-wrap')) {
+        m.hidden = true;
+    }
+});
 
 function render() {
     const u = S.u;
     const t = u ? TABS[u.role] : [];
+    const am = u ? (ACC_MENU[u.role] || []) : [];
+    const accActive = am.some(([k]) => k == S.tab);
     const unread = u ? D.notes.filter(n => n.uid == u.id && !n.read).length : 0;
 
     if (u?.role == 'admin' && S.tab == 'home') {
@@ -231,10 +278,23 @@ function render() {
                     ${IC.bell}
                     ${unread ? `<span class="badge-dot">${unread}</span>` : ''}
                </button>
-               <span class="navav" onclick="go('${u.role == 'seeker' ? 'profile' : u.role == 'employer' ? 'company' : 'users'}')">
-                    ${av(u, 30)}<b class="nn">${esc(u.name)}</b>
-               </span>
-               <button class="b2 btn-sm" onclick="logout()">Đăng xuất</button>`
+               <div class="navav-wrap">
+                   <button type="button" class="navav ${accActive ? 'on' : ''}" onclick="toggleAccMenu(event)">
+                        ${av(u, 30)}<b class="nn">${esc(u.name)}</b>
+                        <svg class="ic navav-caret" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                   </button>
+                   <div class="acc-menu" id="acc-menu" hidden>
+                        ${am.map(([k, l, ic]) => `
+                            <button type="button" class="acc-item ${S.tab == k ? 'on' : ''}" onclick="go('${k}')">
+                                ${IC[ic]} <span>${l}</span>
+                            </button>
+                        `).join('')}
+                        <div class="acc-sep"></div>
+                        <button type="button" class="acc-item acc-out" onclick="logout()">
+                            ${IC.logout} <span>Đăng xuất</span>
+                        </button>
+                   </div>
+               </div>`
             : `
                 <button class="b2 btn-sm" onclick="login()">Đăng nhập</button>
                 <button class="b btn-sm" onclick="reg()">Đăng ký</button>

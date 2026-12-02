@@ -29,47 +29,41 @@ const V = {
             </div>
         </section>
 
-        <div class="bar">
+        <form class="bar" onsubmit="event.preventDefault(); searchJobs()">
             <div class="bar-q">
                 ${IC.search}
                 <input
+                    id="fq"
                     placeholder="Chức danh, từ khóa hoặc tên công ty..."
                     value="${esc(S.q)}"
                     oninput="setF('q',this.value)"
                 >
             </div>
 
-            <select onchange="setF('loc',this.value)">
-                <option value="">Tất cả địa điểm</option>
-                ${LOC.map(l => `
-                    <option ${S.loc == l ? 'selected' : ''}>${l}</option>
-                `).join('')}
-            </select>
+            ${[
+                ['loc', 'Tất cả địa điểm', LOC.filter(l => l != 'Khác')],
+                ['type', 'Hình thức làm việc', TYPE],
+                ['sal', 'Mức lương (triệu)', ['Dưới 10 triệu', '10 – 20 triệu', 'Trên 20 triệu']],
+                ['ind', 'Ngành nghề', IND.filter(l => l != 'Khác')],
+                ['exp', 'Kinh nghiệm', EXP]
+            ].map(([k, ph, opts]) => `
+                <div class="bar-f">
+                    <input
+                        list="dl-${k}"
+                        placeholder="${ph}"
+                        value="${esc(S[k])}"
+                        oninput="setF('${k}',this.value)"
+                        onfocus="this.select()"
+                    >
+                    <button type="button" class="bar-clr" onclick="clrF('${k}',this)" aria-label="Xóa" title="Xóa">✕</button>
+                    <datalist id="dl-${k}">
+                        ${opts.map(o => `<option value="${esc(o)}">`).join('')}
+                    </datalist>
+                </div>
+            `).join('')}
 
-            <select onchange="setF('type',this.value)">
-                <option value="">Hình thức làm việc</option>
-                ${TYPE.map(l => `
-                    <option ${S.type == l ? 'selected' : ''}>${l}</option>
-                `).join('')}
-            </select>
-
-            <select onchange="setF('sal',this.value)">
-                <option value="">Mức lương</option>
-                <option value="lt" ${S.sal == 'lt' ? 'selected' : ''}>Dưới 10 triệu</option>
-                <option value="mid" ${S.sal == 'mid' ? 'selected' : ''}>10 – 20 triệu</option>
-                <option value="gt" ${S.sal == 'gt' ? 'selected' : ''}>Trên 20 triệu</option>
-            </select>
-
-            <select onchange="setF('ind',this.value)">
-                <option value="">Ngành nghề</option>
-                ${IND.map(l => `<option ${S.ind == l ? 'selected' : ''}>${l}</option>`).join('')}
-            </select>
-
-            <select onchange="setF('exp',this.value)">
-                <option value="">Kinh nghiệm</option>
-                ${EXP.map(l => `<option ${S.exp == l ? 'selected' : ''}>${l}</option>`).join('')}
-            </select>
-        </div>
+            <button type="submit" class="b bar-btn">${IC.search} Tìm kiếm</button>
+        </form>
 
         <div class="sec-head">
             <h2>Việc làm mới nhất</h2>

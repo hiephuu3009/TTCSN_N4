@@ -266,7 +266,7 @@ function cvForm(id) {
         save();
         closeM();
         render();
-    });
+    }, id ? 'Lưu thay đổi' : 'Tạo CV');
 }
 
 const cvDel = id => ask({
@@ -286,19 +286,27 @@ const cvDel = id => ask({
     toast('Đã chuyển CV vào thùng rác');
 });
 
+const CUSTOM_TPL = 'Tải mẫu CV';
+
 function cvView(id) {
     const c = D.cvs.find(x => x.id == id);
 
     if (!c) return toast('CV không còn tồn tại');
 
     const own = S.u?.id == c.uid;
+    const isCustom = c.tpl == CUSTOM_TPL;
     const t = Math.max(0, TPL.indexOf(c.tpl));
-    const img = i => i ? `<img class="ci" src="${esc(i)}">` : '';
+
+    const imgs = (...arr) => {
+        const list = arr.filter(Boolean);
+        if (!list.length) return '';
+        return `<div class="cv-imgs ${list.length > 1 ? 'multi' : 'single'}">${list.map(i => `<img class="ci" src="${esc(i)}" alt="">`).join('')}</div>`;
+    };
 
     const sec = (h, b, extra = '') => (b || extra) ? `
         <div class="cs">
             <h4>${h}</h4>
-            <pre>${esc(b)}</pre>
+            ${b ? `<pre>${esc(b)}</pre>` : ''}
             ${extra}
         </div>` : '';
 
@@ -312,11 +320,11 @@ function cvView(id) {
     `).join('');
 
     const skSec = bars => (skills.length || c.skillimg)
-        ? `<div class="cs"><h4>Kỹ năng</h4>${sk(bars)}${img(c.skillimg)}</div>` : '';
+        ? `<div class="cs"><h4>Kỹ năng</h4>${sk(bars)}${imgs(c.skillimg)}</div>` : '';
 
     const photo = c.photo
-        ? `<img class="cp" src="${esc(c.photo)}">`
-        : `<div class="cp ph">${esc((c.name || '?')[0])}</div>`;
+        ? `<img class="cp" src="${esc(c.photo)}" alt="">`
+        : `<div class="cp ph">${esc((c.name || '?')[0].toUpperCase())}</div>`;
 
     const info = [['Email', c.email], ['SĐT', c.phone], ['Địa chỉ', c.addr], ['Ngày sinh', c.dob]]
         .filter(x => x[1])
@@ -333,14 +341,14 @@ function cvView(id) {
                 <div>
                     <h3>${esc(c.name)}</h3>
                     ${pos}
-                    <p class="m">${esc(c.email)} · ${esc(c.phone)}</p>
+                    <p class="m">${[c.email, c.phone].filter(Boolean).map(esc).join(' · ')}</p>
                 </div>
             </div>
 
             <div class="cb">
                 ${sec('Mục tiêu nghề nghiệp', c.goal)}
-                ${sec('Học vấn', c.edu, img(c.eduimg) + img(c.eduimg2))}
-                ${sec('Kinh nghiệm làm việc', c.exp, img(c.expimg))}
+                ${sec('Học vấn', c.edu, imgs(c.eduimg, c.eduimg2))}
+                ${sec('Kinh nghiệm làm việc', c.exp, imgs(c.expimg))}
                 ${skSec(0)}
             </div>`,
 
@@ -350,8 +358,8 @@ function cvView(id) {
                 ${pos}
                 <div class="cv-wave"></div>
                 ${sec('Giới thiệu', c.goal)}
-                ${sec('Kinh nghiệm làm việc', c.exp, img(c.expimg))}
-                ${sec('Học vấn', c.edu, img(c.eduimg) + img(c.eduimg2))}
+                ${sec('Kinh nghiệm làm việc', c.exp, imgs(c.expimg))}
+                ${sec('Học vấn', c.edu, imgs(c.eduimg, c.eduimg2))}
             </div>
 
             <aside class="cv-s">
@@ -373,13 +381,13 @@ function cvView(id) {
                     <div>
                         ${photo}
                         ${ct}
-                        ${sec('Học vấn', c.edu, img(c.eduimg) + img(c.eduimg2))}
+                        ${sec('Học vấn', c.edu, imgs(c.eduimg, c.eduimg2))}
                         ${skSec(0)}
                     </div>
 
                     <div>
                         ${sec('Giới thiệu', c.goal)}
-                        ${sec('Kinh nghiệm làm việc', c.exp, img(c.expimg))}
+                        ${sec('Kinh nghiệm làm việc', c.exp, imgs(c.expimg))}
                     </div>
                 </div>
             </div>`,
@@ -392,43 +400,158 @@ function cvView(id) {
             </aside>
 
             <div class="cv-m">
-                <h1>${esc(c.name)}</h1>
-                ${pos}
+                <div class="cv-m-hd">
+                    <h1>${esc(c.name)}</h1>
+                    ${pos}
+                </div>
                 ${sec('Giới thiệu', c.goal)}
-                ${sec('Kinh nghiệm làm việc', c.exp, img(c.expimg))}
-                ${sec('Học vấn', c.edu, img(c.eduimg) + img(c.eduimg2))}
+                ${sec('Kinh nghiệm làm việc', c.exp, imgs(c.expimg))}
+                ${sec('Học vấn', c.edu, imgs(c.eduimg, c.eduimg2))}
             </div>`
     ];
 
+    const customBody = () => {
+        const f = c.customFile;
+        if (!f) {
+            return `
+                <div class="cv-up-empty">
+                    <div class="cv-up-ic">${IC.upload}</div>
+                    <h4>Tải lên mẫu CV của bạn</h4>
+                    <p>Hỗ trợ tệp hình ảnh (PNG, JPG, WebP) hoặc tài liệu PDF để hiển thị trực tiếp làm mẫu CV.</p>
+                    ${own ? `<button type="button" class="b" onclick="$('#cv-tpl-up').click()">${IC.upload} Chọn tệp mẫu CV</button>` : ''}
+                </div>
+            `;
+        }
+        if (f.type == 'pdf') {
+            return `
+                <div class="cv-custom-wrap">
+                    <iframe class="cv-pdf" src="${esc(f.data)}" title="${esc(f.name)}"></iframe>
+                </div>
+            `;
+        }
+        return `
+            <div class="cv-custom-wrap">
+                <img class="cv-custom-img" src="${esc(f.data)}" alt="${esc(f.name)}">
+            </div>
+        `;
+    };
+
     modal(`
-        <div class="md-hd">
-            <h3 style="margin:0">Xem trước CV</h3>
-            <button type="button" class="md-x" onclick="closeM()" aria-label="Đóng">✕</button>
-        </div>
+        <div class="cvm">
+            <div class="cvm-hd">
+                <div class="cvm-title">
+                    <h3>Xem trước CV</h3>
+                    <span class="cvm-sub">${esc(c.title || c.name)}</span>
+                </div>
+                <button type="button" class="md-x" onclick="closeM()" aria-label="Đóng">✕</button>
+            </div>
 
-        ${own ? `
-            <label>Chọn mẫu thiết kế CV
-                <select onchange="setTpl(${id}, this.value)">
-                    ${TPL.map(x => `<option ${x == TPL[t] ? 'selected' : ''}>${x}</option>`).join('')}
-                </select>
-            </label>
-        ` : ''}
+            ${own ? `
+                <div class="cvm-bar">
+                    <div class="cvm-sel-wrap">
+                        <span class="cvm-lbl">Mẫu thiết kế</span>
+                        <select class="cvm-sel" onchange="setTpl(${id}, this.value)">
+                            ${TPL.map(x => `<option value="${esc(x)}" ${!isCustom && x == TPL[t] ? 'selected' : ''}>${x}</option>`).join('')}
+                            <option value="${CUSTOM_TPL}" ${isCustom ? 'selected' : ''}>${CUSTOM_TPL}</option>
+                        </select>
+                    </div>
+                    <input type="file" id="cv-tpl-up" accept="image/*,application/pdf" hidden onchange="uploadCvTpl(${id}, this)">
+                    ${isCustom ? `
+                        <div class="cvm-up-act">
+                            ${c.customFile ? `<span class="cvm-fname" title="${esc(c.customFile.name)}">${IC.file} ${esc(c.customFile.name)}</span>` : ''}
+                            <button type="button" class="b2 btn-sm" onclick="$('#cv-tpl-up').click()">${IC.upload} ${c.customFile ? 'Đổi tệp' : 'Tải tệp lên'}</button>
+                            ${c.customFile ? `<button type="button" class="bd btn-sm" onclick="clearCvTpl(${id})">Xóa mẫu</button>` : ''}
+                        </div>
+                    ` : ''}
+                </div>
+            ` : ''}
 
-        <div class="cv t${t}">${R[t]()}</div>
+            <div class="cvm-stage">
+                <div class="cv ${isCustom ? 't-custom' : 't' + t}">${isCustom ? customBody() : R[t]()}</div>
+            </div>
 
-        <div class="row md-ft">
-            <button class="b2" onclick="closeM()">Đóng</button>
-            <button class="b" onclick="window.print()">In / Xuất PDF</button>
+            <div class="row cvm-ft">
+                <button type="button" class="b2" onclick="closeM()">Đóng</button>
+                <button type="button" class="b" onclick="window.print()">${IC.printer} In / Xuất PDF</button>
+            </div>
         </div>
     `);
 }
 
 const setTpl = (id, t) => {
-    D.cvs.find(x => x.id == id).tpl = t;
+    const c = D.cvs.find(x => x.id == id);
+    if (!c) return;
+    c.tpl = t;
     save();
     cvView(id);
     if (S.tab == 'cvs') render();
+    if (t == CUSTOM_TPL && !c.customFile) {
+        $('#cv-tpl-up')?.click();
+    }
 };
+
+function uploadCvTpl(id, inp) {
+    const file = inp.files[0];
+    if (!file) return;
+
+    const c = D.cvs.find(x => x.id == id);
+    if (!c) return;
+
+    const isImg = file.type.startsWith('image/');
+    const isPdf = file.type == 'application/pdf' || /\.pdf$/i.test(file.name);
+
+    if (!isImg && !isPdf) {
+        inp.value = '';
+        return toast('Vui lòng chọn tệp hình ảnh (PNG, JPG) hoặc PDF');
+    }
+
+    if (isPdf) {
+        if (file.size > 2.5 * 1024 * 1024) {
+            inp.value = '';
+            return toast('Tệp PDF tối đa 2.5MB');
+        }
+        const r = new FileReader();
+        r.onload = () => {
+            c.customFile = { type: 'pdf', name: file.name, data: r.result };
+            c.tpl = CUSTOM_TPL;
+            save();
+            cvView(id);
+            if (S.tab == 'cvs') render();
+            toast('Đã tải lên mẫu CV');
+        };
+        r.readAsDataURL(file);
+        return;
+    }
+
+    const r = new FileReader();
+    r.onload = () => {
+        const im = new Image();
+        im.onload = () => {
+            const k = Math.min(1, 1200 / Math.max(im.width, im.height));
+            const cv = document.createElement('canvas');
+            cv.width = Math.round(im.width * k);
+            cv.height = Math.round(im.height * k);
+            cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+            c.customFile = { type: 'image', name: file.name, data: cv.toDataURL('image/jpeg', 0.85) };
+            c.tpl = CUSTOM_TPL;
+            save();
+            cvView(id);
+            if (S.tab == 'cvs') render();
+            toast('Đã tải lên mẫu CV');
+        };
+        im.src = r.result;
+    };
+    r.readAsDataURL(file);
+}
+
+function clearCvTpl(id) {
+    const c = D.cvs.find(x => x.id == id);
+    if (!c) return;
+    delete c.customFile;
+    save();
+    cvView(id);
+    toast('Đã xóa tệp mẫu CV');
+}
 
 const cvFlag = (id, k) => {
     const c = D.cvs.find(x => x.id == id);
