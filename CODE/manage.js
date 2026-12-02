@@ -1,0 +1,842 @@
+// Quản lý danh sách người dùng
+const userTbl = r => tbl(
+    ['Họ tên / Doanh nghiệp', 'Email', 'Trạng thái', 'Thao tác'],
+
+    D.users
+        .filter(u => u.role == r && hit(u.name, u.email, u.company?.name))
+        .map(u => `
+            <tr>
+                <td>
+                    <div class="row" style="gap:8px">
+                        ${av(u, 28)}
+                        <b>${esc(u.name)}</b>
+                        ${u.ok ? '<span class="v-tick" title="Đã xác thực">✓</span>' : ''}
+                    </div>
+                </td>
+                <td>${esc(u.email)}</td>
+
+                <td>
+                    ${u.locked
+                        ? '<span class="tag no">Đã khóa</span>'
+                        : '<span class="tag ok">Hoạt động</span>'
+                    }
+                </td>
+
+                <td class="row">
+                    <button class="b2 btn-sm" onclick="lock(${u.id})">
+                        ${u.locked ? 'Mở khóa' : 'Khóa'}
+                    </button>
+
+                    ${u.role == 'employer' ? `<button class="b2 btn-sm" onclick="verify(${u.id})">${u.ok ? 'Bỏ xác thực' : 'Xác thực'}</button>` : ''}
+                    <button class="bd btn-sm" onclick="userDel(${u.id})">
+                        Xóa
+                    </button>
+                </td>
+            </tr>
+        `)
+);
+
+const lock = id => {
+    const u = U(id);
+    u.locked = u.locked ? 0 : 1;
+    save();
+    render();
+};
+
+const userDel = id => ask({
+    t: 'Xóa tài khoản',
+    m: `Tài khoản <b>${esc(U(id).name)}</b> cùng toàn bộ dữ liệu liên quan sẽ được chuyển vào <b>Thùng rác</b>.`,
+    ok: 'Xóa tài khoản', danger: 1
+}, () => {
+    const u = U(id);
+    const jobs = D.jobs.filter(j => j.eid == id);
+    const jids = jobs.map(j => j.id);
+
+    const data = {
+        user: u,
+        jobs,
+        cvs: D.cvs.filter(c => c.uid == id),
+        apps: D.apps.filter(a => a.uid == id || jids.includes(a.jid)),
+        saved: D.saved.filter(s => s.uid == id || jids.includes(s.jid))
+    };
+
+    trashAdd('user', u.name + ' (' + u.email + ')', data);
+
+    D.users = D.users.filter(x => x.id != id);
+    D.jobs = D.jobs.filter(j => j.eid != id);
+    D.cvs = D.cvs.filter(c => c.uid != id);
+    D.apps = D.apps.filter(a => !data.apps.includes(a));
+    D.saved = D.saved.filter(s => !data.saved.includes(s));
+
+    save();
+    render();
+    toast('Đã chuyển tài khoản vào thùng rác');
+});
+
+const setJob = (id, s) => {
+    const j = J(id);
+
+    const A = {
+        'Đã duyệt': j.status == 'Ẩn'
+            ? ['hiển thị lại', 'Đã hiển thị lại tin tuyển dụng']
+            : ['duyệt', 'Đã duyệt tin tuyển dụng'],
+        'Từ chối': ['từ chối', 'Đã từ chối tin tuyển dụng'],
+        'Ẩn': ['ẩn', 'Đã ẩn tin tuyển dụng'],
+        'Đã đóng': ['đóng', 'Đã đóng tin tuyển dụng']
+    }[s] || ['cập nhật', 'Cập nhật thành công'];
+
+    const bad = s == 'Từ chối' || s == 'Ẩn' || s == 'Đã đóng';
+
+    ask({
+        t: 'Xác nhận ' + A[0] + ' tin',
+        m: 'Bạn có chắc muốn ' + A[0] + ' tin <b>' + esc(j.title) + '</b>?',
+        ok: A[0][0].toUpperCase() + A[0].slice(1),
+        danger: bad
+    }, () => {
+        j.status = s;
+        notify(j.eid, 'Tin "' + j.title + '": ' + s);
+
+        save();
+        render();
+        toast(A[1]);
+    });
+};
+
+const setApp = (id, s) => {
+    const a = D.apps.find(a => a.id == id);
+    a.status = s;
+    notify(a.uid, 'Hồ sơ "' + J(a.jid).title + '": ' + s);
+
+    save();
+    toast('Đã cập nhật trạng thái hồ sơ');
+    render();
+};
+
+const appDel = id => ask({
+    t: 'Xóa hồ sơ ứng tuyển',
+    m: 'Hồ sơ này sẽ được chuyển vào <b>Thùng rác</b>.',
+    ok: 'Xóa hồ sơ', danger: 1
+}, () => {
+    const a = D.apps.find(x => x.id == id);
+
+    trashAdd('app', U(a.uid).name + ' – ' + J(a.jid).title, { app: a });
+    D.apps = D.apps.filter(x => x.id != id);
+
+    save();
+    render();
+    toast('Đã chuyển hồ sơ vào thùng rác');
+});
+
+function editProfile() {
+    form('Cập nhật thông tin cá nhân', [
+        { k: 'avatar', l: 'Ảnh đại diện', t: 'img', w: 240 },
+        { k: 'name', l: 'Họ và tên', r: 1 },
+        { k: 'phone', l: 'Số điện thoại' },
+        { k: 'dob', l: 'Ngày sinh', t: 'date' },
+        { k: 'addr', l: 'Địa chỉ' }
+    ], S.u, v => {
+        Object.assign(S.u, v);
+        save();
+        closeM();
+        render();
+    });
+}
+
+function editCompany() {
+    form('Cập nhật thông tin doanh nghiệp', [
+        { k: 'logo', l: 'Logo công ty', t: 'img', w: 240 },
+        { k: 'name', l: 'Tên doanh nghiệp', r: 1 },
+        { k: 'addr', l: 'Địa chỉ trụ sở' },
+        { k: 'site', l: 'Website' },
+        { k: 'desc', l: 'Giới thiệu doanh nghiệp', t: 'ta' }
+    ], S.u.company, v => {
+        Object.assign(S.u.company, v);
+        D.jobs
+            .filter(j => j.eid == S.u.id)
+            .forEach(j => j.company = v.name);
+        save();
+        closeM();
+        render();
+    });
+}
+
+function jobForm(id) {
+    const j = id ? J(id) : {};
+
+    form(id ? 'Chỉnh sửa tin tuyển dụng' : 'Đăng tin tuyển dụng mới', [
+        { k: 'title', l: 'Chức danh tuyển dụng', r: 1 },
+        { k: 'loc', l: 'Địa điểm làm việc', o: LOC },
+        { k: 'type', l: 'Hình thức làm việc', o: TYPE },
+        { k: 'salary', l: 'Mức lương (triệu/tháng)', t: 'number', r: 1 },
+        { k: 'ind', l: 'Ngành nghề', o: IND },
+        { k: 'exp', l: 'Kinh nghiệm yêu cầu', o: EXP },
+        { k: 'dl', l: 'Hạn nộp hồ sơ', t: 'date', r: 1 },
+        { k: 'desc', l: 'Mô tả công việc', t: 'ta' },
+        { k: 'req', l: 'Yêu cầu ứng viên', t: 'ta' },
+        { k: 'ben', l: 'Quyền lợi được hưởng', t: 'ta' }
+    ], j, v => {
+        v.salary = +v.salary;
+
+        if (id) {
+            Object.assign(j, v, { status: 'Chờ duyệt' });
+        } else {
+            D.jobs.push({
+                id: nid(),
+                eid: S.u.id,
+                company: S.u.company.name,
+                status: 'Chờ duyệt',
+                date: today(),
+                ...v
+            });
+        }
+
+        save();
+        closeM();
+        toast('Đã lưu tin tuyển dụng, đang chờ duyệt');
+        render();
+    });
+}
+
+const jobDel = id => ask({
+    t: 'Xóa tin tuyển dụng',
+    m: `Tin <b>${esc(J(id).title)}</b> cùng các hồ sơ liên quan sẽ được chuyển vào <b>Thùng rác</b>.`,
+    ok: 'Xóa tin', danger: 1
+}, () => {
+    const j = J(id);
+
+    const data = {
+        job: j,
+        apps: D.apps.filter(a => a.jid == id),
+        saved: D.saved.filter(s => s.jid == id)
+    };
+
+    trashAdd('job', j.title + ' – ' + j.company, data);
+
+    D.jobs = D.jobs.filter(x => x.id != id);
+    D.apps = D.apps.filter(a => a.jid != id);
+    D.saved = D.saved.filter(s => s.jid != id);
+
+    save();
+    render();
+    toast('Đã chuyển tin vào thùng rác');
+});
+
+function cvForm(id) {
+    const c = id
+        ? D.cvs.find(x => x.id == id)
+        : {
+            name: S.u.name,
+            email: S.u.email,
+            phone: S.u.phone,
+            addr: S.u.addr,
+            dob: S.u.dob,
+            photo: S.u.avatar
+        };
+
+    form(id ? 'Chỉnh sửa CV' : 'Tạo CV mới', [
+        { k: 'title', l: 'Tên gợi nhớ CV', r: 1 },
+        { k: 'tpl', l: 'Giao diện mẫu CV', o: TPL },
+        { k: 'photo', l: 'Ảnh chân dung', t: 'img', w: 320 },
+        { k: 'name', l: 'Họ và tên', r: 1 },
+        { k: 'pos', l: 'Vị trí ứng tuyển (VD: Lập trình viên Java)' },
+        { k: 'email', l: 'Email liên hệ' },
+        { k: 'phone', l: 'Số điện thoại' },
+        { k: 'addr', l: 'Địa chỉ' },
+        { k: 'dob', l: 'Ngày sinh', t: 'date' },
+        { k: 'goal', l: 'Mục tiêu nghề nghiệp', t: 'ta' },
+        { k: 'edu', l: 'Học vấn', t: 'ta' },
+        { k: 'eduimg', l: 'Ảnh bằng cấp / chứng chỉ 1', t: 'img', w: 800 },
+        { k: 'eduimg2', l: 'Ảnh bằng cấp / chứng chỉ 2', t: 'img', w: 800 },
+        { k: 'exp', l: 'Kinh nghiệm làm việc', t: 'ta' },
+        { k: 'expimg', l: 'Ảnh dự án / giải thưởng', t: 'img', w: 800 },
+        { k: 'skill', l: 'Kỹ năng (mỗi dòng 1 kỹ năng; thêm |80 để hiển thị thanh mức độ)', t: 'ta' },
+        { k: 'skillimg', l: 'Ảnh chứng chỉ kỹ năng', t: 'img', w: 800 }
+    ], c, v => {
+        if (id) {
+            Object.assign(c, v, { date: today() });
+        } else {
+            D.cvs.push({
+                id: nid(),
+                uid: S.u.id,
+                date: today(),
+                ...v
+            });
+        }
+
+        save();
+        closeM();
+        render();
+    });
+}
+
+const cvDel = id => ask({
+    t: 'Xóa CV',
+    m: 'CV này và các hồ sơ ứng tuyển sử dụng CV này sẽ được chuyển vào <b>Thùng rác</b>.',
+    ok: 'Xóa CV', danger: 1
+}, () => {
+    const c = D.cvs.find(x => x.id == id);
+
+    trashAdd('cv', c.title, { cv: c, apps: D.apps.filter(a => a.cid == id) });
+
+    D.cvs = D.cvs.filter(x => x.id != id);
+    D.apps = D.apps.filter(a => a.cid != id);
+
+    save();
+    render();
+    toast('Đã chuyển CV vào thùng rác');
+});
+
+function cvView(id) {
+    const c = D.cvs.find(x => x.id == id);
+
+    if (!c) return toast('CV không còn tồn tại');
+
+    const own = S.u?.id == c.uid;
+    const t = Math.max(0, TPL.indexOf(c.tpl));
+    const img = i => i ? `<img class="ci" src="${esc(i)}">` : '';
+
+    const sec = (h, b, extra = '') => (b || extra) ? `
+        <div class="cs">
+            <h4>${h}</h4>
+            <pre>${esc(b)}</pre>
+            ${extra}
+        </div>` : '';
+
+    const skills = String(c.skill || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => {
+        const [n, l] = x.split('|');
+        return { n: n.trim(), l: Math.min(100, parseInt(l) || 0) };
+    });
+
+    const sk = bars => skills.map(s => `
+        <div class="sk"><span>${esc(s.n)}</span>${bars && s.l ? `<i class="sb"><b style="width:${s.l}%"></b></i>` : ''}</div>
+    `).join('');
+
+    const skSec = bars => (skills.length || c.skillimg)
+        ? `<div class="cs"><h4>Kỹ năng</h4>${sk(bars)}${img(c.skillimg)}</div>` : '';
+
+    const photo = c.photo
+        ? `<img class="cp" src="${esc(c.photo)}">`
+        : `<div class="cp ph">${esc((c.name || '?')[0])}</div>`;
+
+    const info = [['Email', c.email], ['SĐT', c.phone], ['Địa chỉ', c.addr], ['Ngày sinh', c.dob]]
+        .filter(x => x[1])
+        .map(([i, v]) => `<div class="cv-ct"><span><b>${i}:</b></span><span>${esc(v)}</span></div>`)
+        .join('');
+
+    const ct = `<div class="cs"><h4>Thông tin liên hệ</h4>${info}</div>`;
+    const pos = c.pos ? `<div class="cv-pos">${esc(c.pos)}</div>` : '';
+
+    const R = [
+        () => `
+            <div class="ch">
+                ${photo}
+                <div>
+                    <h3>${esc(c.name)}</h3>
+                    ${pos}
+                    <p class="m">${esc(c.email)} · ${esc(c.phone)}</p>
+                </div>
+            </div>
+
+            <div class="cb">
+                ${sec('Mục tiêu nghề nghiệp', c.goal)}
+                ${sec('Học vấn', c.edu, img(c.eduimg) + img(c.eduimg2))}
+                ${sec('Kinh nghiệm làm việc', c.exp, img(c.expimg))}
+                ${skSec(0)}
+            </div>`,
+
+        () => `
+            <div class="cv-m">
+                <h1>${esc(c.name)}</h1>
+                ${pos}
+                <div class="cv-wave"></div>
+                ${sec('Giới thiệu', c.goal)}
+                ${sec('Kinh nghiệm làm việc', c.exp, img(c.expimg))}
+                ${sec('Học vấn', c.edu, img(c.eduimg) + img(c.eduimg2))}
+            </div>
+
+            <aside class="cv-s">
+                <div class="cv-top">${photo}</div>
+                <div class="cv-sb">
+                    ${ct}
+                    ${skSec(1)}
+                </div>
+            </aside>`,
+
+        () => `
+            <div class="cv-in">
+                <div class="cv-hd">
+                    <h1>${esc(c.name)}</h1>
+                    ${pos}
+                </div>
+
+                <div class="cv-g">
+                    <div>
+                        ${photo}
+                        ${ct}
+                        ${sec('Học vấn', c.edu, img(c.eduimg) + img(c.eduimg2))}
+                        ${skSec(0)}
+                    </div>
+
+                    <div>
+                        ${sec('Giới thiệu', c.goal)}
+                        ${sec('Kinh nghiệm làm việc', c.exp, img(c.expimg))}
+                    </div>
+                </div>
+            </div>`,
+
+        () => `
+            <aside class="cv-s">
+                ${photo}
+                ${ct}
+                ${skSec(1)}
+            </aside>
+
+            <div class="cv-m">
+                <h1>${esc(c.name)}</h1>
+                ${pos}
+                ${sec('Giới thiệu', c.goal)}
+                ${sec('Kinh nghiệm làm việc', c.exp, img(c.expimg))}
+                ${sec('Học vấn', c.edu, img(c.eduimg) + img(c.eduimg2))}
+            </div>`
+    ];
+
+    modal(`
+        <div class="md-hd">
+            <h3 style="margin:0">Xem trước CV</h3>
+            <button type="button" class="md-x" onclick="closeM()" aria-label="Đóng">✕</button>
+        </div>
+
+        ${own ? `
+            <label>Chọn mẫu thiết kế CV
+                <select onchange="setTpl(${id}, this.value)">
+                    ${TPL.map(x => `<option ${x == TPL[t] ? 'selected' : ''}>${x}</option>`).join('')}
+                </select>
+            </label>
+        ` : ''}
+
+        <div class="cv t${t}">${R[t]()}</div>
+
+        <div class="row md-ft">
+            <button class="b2" onclick="closeM()">Đóng</button>
+            <button class="b" onclick="window.print()">In / Xuất PDF</button>
+        </div>
+    `);
+}
+
+const setTpl = (id, t) => {
+    D.cvs.find(x => x.id == id).tpl = t;
+    save();
+    cvView(id);
+    if (S.tab == 'cvs') render();
+};
+
+const cvFlag = (id, k) => {
+    const c = D.cvs.find(x => x.id == id);
+    if (k == 'def') D.cvs.filter(x => x.uid == c.uid).forEach(x => x.def = 0);
+    c[k] = k == 'def' ? 1 : (c[k] ? 0 : 1);
+    save(); render();
+};
+
+const withdraw = id => ask({
+    t: 'Rút hồ sơ ứng tuyển',
+    m: 'Hồ sơ sẽ được chuyển vào <b>Thùng rác</b>, bạn có thể khôi phục sau.',
+    ok: 'Rút hồ sơ', danger: 1
+}, () => {
+    const a = D.apps.find(x => x.id == id);
+
+    trashAdd('app', J(a.jid).title + ' – ' + J(a.jid).company, { app: a });
+    D.apps = D.apps.filter(x => x.id != id);
+
+    save();
+    render();
+    toast('Đã rút hồ sơ');
+});
+
+function changePw() {
+    form('Đổi mật khẩu', [
+        { k: 'o', l: 'Mật khẩu hiện tại', t: 'password', r: 1 },
+        { k: 'n', l: 'Mật khẩu mới (tối thiểu 8 ký tự, chữ hoa, chữ thường, số, ký tự đặc biệt)', t: 'password', r: 1 }
+    ], {}, v => {
+        if (S.u.pw != hp(v.o)) {
+            return alertCenter({
+                t: 'Sai mật khẩu hiện tại',
+                m: 'Mật khẩu hiện tại không chính xác. Vui lòng nhập lại.',
+                ok: 'Nhập lại',
+                danger: 1,
+                onClose: () => {
+                    const inp = $('#f input[name=o]');
+                    if (inp) { inp.value = ''; inp.focus(); }
+                }
+            });
+        }
+        const pwCheck = validatePassword(v.n);
+        if (!pwCheck.ok) {
+            return alertCenter({
+                t: 'Mật khẩu mới chưa đạt yêu cầu',
+                m: pwCheck.msg,
+                ok: 'Nhập lại',
+                danger: 1,
+                onClose: () => {
+                    const inp = $('#f input[name=n]');
+                    if (inp) { inp.value = ''; inp.focus(); }
+                }
+            });
+        }
+        S.u.pw = hp(v.n);
+        save();
+        closeM();
+        toast('Đổi mật khẩu thành công');
+    });
+
+    mountPwRules('#f input[name=n]');
+}
+
+const verify = id => { U(id).ok = U(id).ok ? 0 : 1; save(); render(); };
+
+function bell() {
+    const n = D.notes.filter(x => x.uid == S.u.id).reverse();
+    modal(`
+        <div class="md-hd">
+            <h3 style="margin:0">Thông báo</h3>
+            <button type="button" class="md-x" onclick="closeM()" aria-label="Đóng">✕</button>
+        </div>
+        <div class="note-list">
+            ${n.map(x => `<div class="note-item ${x.read ? '' : 'unread'}"><p style="margin:0">${esc(x.m)}</p><span class="m">${x.date}</span></div>`).join('') || '<p class="m">Chưa có thông báo nào.</p>'}
+        </div>
+        <div class="row md-ft"><button class="b2" onclick="closeM()">Đóng</button></div>
+    `);
+    n.forEach(x => x.read = 1);
+    save(); render();
+}
+
+function exportCsv() {
+    const rows = [['Chỉ số', 'Giá trị'],
+        ['Tổng tài khoản', D.users.length], ['Tổng tin tuyển dụng', D.jobs.length],
+        ['Tin đang hoạt động', D.jobs.filter(j => j.status == 'Đã duyệt').length],
+        ['Tin chờ duyệt', D.jobs.filter(j => j.status == 'Chờ duyệt').length],
+        ['Tin đã đóng', D.jobs.filter(j => j.status == 'Đã đóng').length],
+        ['Tổng lượt ứng tuyển', D.apps.length]];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' }));
+    a.download = 'bao-cao.csv';
+    a.click();
+}
+
+// ===== Thống kê hệ thống =====
+const SV = {
+    seekers:   ['user',      'Ứng viên tìm việc',  () => D.users.filter(u => u.role == 'seeker').length,   'Người dùng'],
+    employers: ['building',  'Nhà tuyển dụng',     () => D.users.filter(u => u.role == 'employer').length, 'Người dùng'],
+    jobs:      ['file',      'Tin tuyển dụng',     () => D.jobs.length,                                    'Tin tuyển dụng'],
+    apps:      ['send',      'Hồ sơ ứng tuyển',    () => D.apps.length,                                    'Hồ sơ ứng tuyển'],
+    active:    ['briefcase', 'Tin đang hoạt động', () => vis().filter(j => !expired(j)).length,            'Tin tuyển dụng']
+};
+
+const SV_RANGE = ['Tháng này', 'Quý này', 'Năm nay', 'Năm ngoái', 'Tất cả'];
+const SV_TYPE = ['Tất cả', 'Người dùng', 'Tin tuyển dụng', 'Hồ sơ ứng tuyển'];
+
+const SV_COLOR = {
+    'Đã nộp': '#d97706', 'Đã tiếp nhận': '#059669', 'Hẹn phỏng vấn': '#2563eb', 'Từ chối': '#dc2626',
+    'Đã duyệt': '#059669', 'Chờ duyệt': '#d97706', 'Ẩn': '#94a3b8', 'Đã đóng': '#64748b',
+    'Người tìm việc': '#2563eb', 'Nhà tuyển dụng': '#0f766e'
+};
+
+function statOpen(k) {
+    S.sv = k;
+    S.st = SV[k][3];
+    S.sr = 'Năm nay';
+    render();
+}
+
+function statExit() {
+    S.sv = '';
+    render();
+}
+
+function statDetailView() {
+    const opt = (l, v) => l.map(x => `<option ${x == v ? 'selected' : ''}>${x}</option>`).join('');
+
+    return `
+        <div class="sec-head">
+            <div>
+                <h2>Chi tiết thống kê</h2>
+                <p class="m" style="margin:2px 0 0">Phân tích theo chỉ số: <b>${SV[S.sv][1]}</b></p>
+            </div>
+            <button class="b2" onclick="statExit()">← Quay lại tổng quan</button>
+        </div>
+
+        <div class="box">
+            <div class="sv-bar">
+                <label>Khoảng thời gian
+                    <select id="sr">${opt(SV_RANGE, S.sr || 'Năm nay')}</select>
+                </label>
+
+                <label>Phân loại dữ liệu
+                    <select id="st">${opt(SV_TYPE, S.st || 'Tất cả')}</select>
+                </label>
+
+                <button class="b" onclick="statDraw()">Áp dụng bộ lọc</button>
+            </div>
+
+            <div id="sres"></div>
+        </div>
+    `;
+}
+
+const pd = s => {
+    const p = String(s || '').split('/').map(Number);
+    return p.length == 3 && p[0] && p[1] >= 1 && p[1] <= 12 && p[2] ? { d: p[0], m: p[1], y: p[2] } : null;
+};
+
+const inRange = (s, r) => {
+    if (r == 'Tất cả') return true;
+    const x = pd(s), n = new Date(), y = n.getFullYear(), m = n.getMonth() + 1;
+    if (!x) return false;
+
+    return r == 'Tháng này' ? x.y == y && x.m == m
+        : r == 'Quý này' ? x.y == y && Math.ceil(x.m / 3) == Math.ceil(m / 3)
+        : r == 'Năm ngoái' ? x.y == y - 1
+        : x.y == y;
+};
+
+const monthly = (list, yr, f) => {
+    const a = Array(12).fill(0);
+    list.forEach(x => {
+        const p = pd(x.date);
+        if (p && p.y == yr && f(x)) a[p.m - 1]++;
+    });
+    return a;
+};
+
+function barSvg(series) {
+    const W = 620, H = 300, L = 40, R = 10, T = 14, B = 30;
+    const pw = W - L - R, ph = H - T - B;
+
+    const mx = Math.max(1, ...series.flatMap(s => s.v));
+    const raw = mx / 5, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+    const step = Math.max(1, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p);
+    const top = Math.ceil(mx / step) * step;
+    const y = v => T + ph - v / top * ph;
+
+    let g = '';
+
+    for (let v = 0; v <= top; v += step) {
+        g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+              <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#64748b">${v}</text>`;
+    }
+
+    const gw = pw / 12, bw = Math.min(16, gw / (series.length + 1));
+    let bars = '';
+
+    for (let i = 0; i < 12; i++) {
+        const x0 = L + i * gw + (gw - bw * series.length) / 2;
+
+        series.forEach((s, k) => {
+            const v = s.v[i], x = x0 + k * bw;
+
+            bars += `<rect x="${x}" y="${y(v)}" width="${bw - 1}" height="${v / top * ph}" rx="3" fill="${s.c}">
+                        <title>${esc(s.n)} – T${i + 1}: ${v}</title></rect>`;
+
+            if (v) bars += `<text x="${x + (bw - 1) / 2}" y="${y(v) - 4}" text-anchor="middle" font-size="10" fill="#334155">${v}</text>`;
+        });
+
+        bars += `<text x="${L + i * gw + gw / 2}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#64748b">T${i + 1}</text>`;
+    }
+
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">${g}${bars}</svg>`;
+}
+
+function pieSvg(items) {
+    const tot = items.reduce((s, i) => s + i[1], 0);
+    if (!tot) return '<p class="m">Chưa có dữ liệu</p>';
+
+    const live = items.filter(i => i[1] > 0);
+    let a = -Math.PI / 2, sl = '';
+
+    live.forEach(([n, v, c]) => {
+        if (live.length == 1) {
+            sl += `<circle cx="100" cy="100" r="90" fill="${c}"><title>${esc(n)}: ${v}</title></circle>`;
+            return;
+        }
+
+        const b = a + v / tot * 2 * Math.PI;
+        const P = (t, k) => (100 + 90 * (k ? Math.sin(t) : Math.cos(t))).toFixed(2);
+
+        sl += `<path d="M100 100 L${P(a)} ${P(a, 1)} A90 90 0 ${b - a > Math.PI ? 1 : 0} 1 ${P(b)} ${P(b, 1)} Z"
+                    fill="${c}" stroke="#fff" stroke-width="2"><title>${esc(n)}: ${v}</title></path>`;
+        a = b;
+    });
+
+    const leg = items.map(([n, v, c]) => `
+        <div class="sv-li">
+            <i class="sv-dot" style="background:${c}"></i>
+            <span>${esc(n)}</span>
+            <b>${Math.round(v / tot * 100)}%</b>
+            <span class="m">(${v})</span>
+        </div>
+    `).join('');
+
+    return `
+        <svg viewBox="0 0 200 200" class="sv-pie">${sl}</svg>
+        <div class="sv-leg">${leg}<div class="sv-li m" style="border-top:1px solid var(--bd);padding-top:6px;margin-top:2px">Tổng cộng: <b style="color:var(--tx)">${tot}</b></div></div>
+    `;
+}
+
+function statDraw() {
+    const sr = $('#sr'), st = $('#st');
+
+    if (sr) S.sr = sr.value;
+    if (st) S.st = st.value;
+
+    const r = S.sr || 'Năm nay', t = S.st || 'Tất cả';
+    const yr = new Date().getFullYear() - (r == 'Năm ngoái' ? 1 : 0);
+
+    const us = D.users.filter(u => inRange(u.date, r));
+    const js = D.jobs.filter(j => inRange(j.date, r));
+    const as = D.apps.filter(a => inRange(a.date, r));
+
+    const cnt = (l, k, names) => names.map(n => [n, l.filter(x => x[k] == n).length, SV_COLOR[n]]);
+
+    const seeker = us.filter(u => u.role == 'seeker'), emp = us.filter(u => u.role == 'employer');
+    const OK = ['Đã tiếp nhận', 'Hẹn phỏng vấn'];
+    const JST = ['Đã duyệt', 'Chờ duyệt', 'Từ chối', 'Ẩn', 'Đã đóng'];
+
+    let bt, series, pt, pie;
+
+    if (t == 'Tin tuyển dụng') {
+        bt = 'Số tin tuyển dụng theo tháng';
+        series = [
+            { n: 'Tin đăng', c: '#2563eb', v: monthly(js, yr, () => true) },
+            { n: 'Tin đã duyệt', c: '#059669', v: monthly(js, yr, j => j.status == 'Đã duyệt') }
+        ];
+        pt = 'Cơ cấu trạng thái tin tuyển dụng';
+        pie = cnt(js, 'status', JST);
+    } else if (t == 'Hồ sơ ứng tuyển') {
+        bt = 'Số hồ sơ ứng tuyển theo tháng';
+        series = [
+            { n: 'Hồ sơ nộp', c: '#2563eb', v: monthly(as, yr, () => true) },
+            { n: 'Tiếp nhận / Phỏng vấn', c: '#059669', v: monthly(as, yr, a => OK.includes(a.status)) }
+        ];
+        pt = 'Cơ cấu trạng thái hồ sơ';
+        pie = cnt(as, 'status', ST);
+    } else {
+        bt = 'Tăng trưởng người dùng theo tháng';
+        series = [
+            { n: 'Người tìm việc', c: '#2563eb', v: monthly(seeker, yr, () => true) },
+            { n: 'Nhà tuyển dụng', c: '#0f766e', v: monthly(emp, yr, () => true) }
+        ];
+
+        if (t == 'Người dùng') {
+            pt = 'Tỷ lệ phân bố tài khoản';
+            pie = [['Người tìm việc', seeker.length, SV_COLOR['Người tìm việc']], ['Nhà tuyển dụng', emp.length, SV_COLOR['Nhà tuyển dụng']]];
+        } else {
+            pt = 'Tỷ lệ hồ sơ ứng tuyển';
+            pie = cnt(as, 'status', ST);
+        }
+    }
+
+    const lg = series.map(s => `
+        <span><i class="sv-dot" style="background:${s.c}"></i>${esc(s.n)}: <b>${s.v.reduce((a, b) => a + b, 0)}</b></span>
+    `).join('');
+
+    $('#sres').innerHTML = `
+        <div class="sv-res">
+            <div class="sv-panel">
+                <h4>${bt} (Năm ${yr})</h4>
+                <div class="sv-lg">${lg}</div>
+                ${barSvg(series)}
+            </div>
+
+            <div class="sv-panel">
+                <h4>${pt}</h4>
+                ${pieSvg(pie)}
+            </div>
+        </div>
+    `;
+}
+
+// ===== Thùng rác =====
+const TRASH_TYPE = { user: 'Tài khoản', job: 'Tin tuyển dụng', cv: 'CV', app: 'Hồ sơ ứng tuyển' };
+
+const myTrash = () => D.trash.filter(t => S.u.role == 'admin' || t.by == S.u.id);
+
+function trashAdd(type, label, data) {
+    D.trash.push({ id: nid(), type, label, data, by: S.u.id, date: today() });
+}
+
+const appOk = a =>
+    D.users.some(u => u.id == a.uid) &&
+    D.jobs.some(j => j.id == a.jid) &&
+    D.cvs.some(c => c.id == a.cid) &&
+    !D.apps.some(x => x.id == a.id || (x.uid == a.uid && x.jid == a.jid));
+
+function trashRestore(id) {
+    const t = D.trash.find(x => x.id == id);
+    if (!t) return;
+
+    const d = t.data;
+    let err = '';
+
+    if (t.type == 'user') {
+        if (D.users.some(u => u.email == d.user.email)) {
+            err = 'Email này đã được sử dụng bởi tài khoản khác';
+        } else {
+            D.users.push(d.user);
+            D.jobs.push(...d.jobs);
+            D.cvs.push(...d.cvs);
+            D.saved.push(...d.saved.filter(s => D.users.some(u => u.id == s.uid) && D.jobs.some(j => j.id == s.jid)));
+            D.apps.push(...d.apps.filter(appOk));
+        }
+    } else if (t.type == 'job') {
+        if (!D.users.some(u => u.id == d.job.eid)) {
+            err = 'Chủ tin đã bị xóa, vui lòng khôi phục tài khoản trước';
+        } else {
+            D.jobs.push(d.job);
+            D.saved.push(...d.saved.filter(s => D.users.some(u => u.id == s.uid)));
+            D.apps.push(...d.apps.filter(appOk));
+        }
+    } else if (t.type == 'cv') {
+        if (!D.users.some(u => u.id == d.cv.uid)) {
+            err = 'Chủ CV đã bị xóa, vui lòng khôi phục tài khoản trước';
+        } else {
+            D.cvs.push(d.cv);
+            D.apps.push(...d.apps.filter(appOk));
+        }
+    } else if (t.type == 'app') {
+        if (!appOk(d.app)) {
+            err = 'Không thể khôi phục do dữ liệu liên quan không còn hoặc bị trùng';
+        } else {
+            D.apps.push(d.app);
+        }
+    }
+
+    if (err) return toast(err);
+
+    D.trash = D.trash.filter(x => x.id != id);
+
+    save();
+    render();
+    toast('Khôi phục dữ liệu thành công');
+}
+
+const trashPurge = id => ask({
+    t: 'Xóa vĩnh viễn',
+    m: 'Dữ liệu này sẽ bị xóa hoàn toàn và <b>không thể khôi phục</b>.',
+    ok: 'Xóa vĩnh viễn', danger: 1
+}, () => {
+    D.trash = D.trash.filter(x => x.id != id);
+    save();
+    render();
+    toast('Đã xóa vĩnh viễn');
+});
+
+const trashEmpty = () => ask({
+    t: 'Dọn sạch thùng rác',
+    m: 'Toàn bộ dữ liệu trong thùng rác sẽ bị xóa hoàn toàn và <b>không thể khôi phục</b>.',
+    ok: 'Dọn sạch', danger: 1
+}, () => {
+    const ids = myTrash().map(t => t.id);
+    D.trash = D.trash.filter(t => !ids.includes(t.id));
+    save();
+    render();
+    toast('Đã dọn sạch thùng rác');
+});
