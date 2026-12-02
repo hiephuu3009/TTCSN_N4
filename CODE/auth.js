@@ -698,7 +698,7 @@ function authRegisterPage() {
                     <p class="auth-sub">Tạo tài khoản miễn phí để tìm việc làm hoặc đăng tin tuyển dụng.</p>
                 </div>
 
-                <form id="f" class="auth-form">
+                <form id="f" class="auth-form" autocomplete="off">
                     <label>
                         <span class="fl">Vai trò tham gia</span>
                         <select name="role">
@@ -713,6 +713,11 @@ function authRegisterPage() {
                     </label>
 
                     <label>
+                        <span class="fl">Tên đăng nhập</span>
+                        <input name="reg_handle" type="text" placeholder="VD: nguyenvana (không dấu, không khoảng trắng)" required autocomplete="nope" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" onblur="if(!this.value)this.setAttribute('readonly','readonly')">
+                    </label>
+
+                    <label>
                         <span class="fl">Email</span>
                         <input name="email" type="email" placeholder="Nhập địa chỉ email" required>
                     </label>
@@ -724,12 +729,12 @@ function authRegisterPage() {
 
                     <label>
                         <span class="fl">Mật khẩu</span>
-                        <input name="pw" type="password" placeholder="Tối thiểu 8 ký tự, chữ hoa, thường, số, ký tự đặc biệt" required>
+                        <input name="pw" type="password" placeholder="Tối thiểu 8 ký tự, chữ hoa, thường, số, ký tự đặc biệt" required autocomplete="new-password">
                     </label>
 
                     <label>
                         <span class="fl">Xác nhận mật khẩu</span>
-                        <input name="pw2" type="password" placeholder="Nhập lại mật khẩu" required>
+                        <input name="pw2" type="password" placeholder="Nhập lại mật khẩu" required autocomplete="new-password">
                     </label>
 
                     <button type="submit" class="b auth-submit">Đăng ký tài khoản</button>
@@ -753,13 +758,7 @@ function authRegisterPage() {
                     Bạn đã có tài khoản?
                     <button type="button" class="auth-link" onclick="login()">Đăng nhập ngay</button>
                 </p>
-
-                <div class="auth-help">
-                    Bạn gặp khó khăn khi tạo tài khoản? Vui lòng liên hệ hỗ trợ <b>JobWeb</b> (giờ hành chính).
-                </div>
             </div>
-
-            ${oneTapHtml()}
         </section>
     `;
 }
@@ -782,8 +781,8 @@ function authLoginPage() {
 
                 <form id="f" class="auth-form">
                     <label>
-                        <span class="fl">Email</span>
-                        <input name="email" type="email" value="${esc(preEmail)}" placeholder="Nhập địa chỉ email" required>
+                        <span class="fl">Email, số điện thoại hoặc tên đăng nhập</span>
+                        <input name="email" type="text" value="${esc(preEmail)}" placeholder="Nhập email, số điện thoại hoặc tên đăng nhập" required autocomplete="username">
                     </label>
 
                     <label>
@@ -816,8 +815,6 @@ function authLoginPage() {
                     Quay lại <button type="button" class="auth-link" onclick="go('home')">Trang chủ việc làm</button>
                 </div>
             </div>
-
-            ${oneTapHtml()}
         </section>
     `;
 }
@@ -1285,6 +1282,22 @@ function authMount() {
     }
 }
 
+function findUserByLoginIdentifier(raw) {
+    const id = String(raw || '').trim();
+    if (!id) return null;
+    const idLow = id.toLowerCase();
+    const idDigits = id.replace(/[\s.-]/g, '');
+
+    return D.users.find(x => {
+        const em = (x.email || '').trim().toLowerCase();
+        const un = (x.username || '').trim().toLowerCase();
+        const ph = (x.phone || '').trim().replace(/[\s.-]/g, '');
+        return (em && em === idLow)
+            || (un && un === idLow)
+            || (ph && idDigits && ph === idDigits);
+    }) || null;
+}
+
 function mountRegisterForm() {
     const formEl = $('#f');
     if (!formEl) return;
@@ -1292,14 +1305,16 @@ function mountRegisterForm() {
     roleLabel();
     mountPwRules('#f input[name=pw]');
 
-    const refreshLock = mountLockTimer(() => 'reg:' + (($('#f input[name=email]')?.value || '').trim() || '_default'));
+    const refreshLock = mountLockTimer(() => 'reg:' + (($('#f input[name=email]')?.value || '').trim().toLowerCase() || '_default'));
     $('#f input[name=email]')?.addEventListener('input', refreshLock);
 
     formEl.onsubmit = e => {
         e.preventDefault();
         const v = Object.fromEntries(new FormData(e.target));
+        const username = (v.reg_handle || '').trim();
         const email = (v.email || '').trim();
-        const lockKey = 'reg:' + (email || '_default');
+        const phone = (v.phone || '').trim();
+        const lockKey = 'reg:' + (email.toLowerCase() || '_default');
         const remLock = getLockRemaining(lockKey);
 
         if (remLock > 0) {
@@ -1322,6 +1337,27 @@ function mountRegisterForm() {
             if (p2) p2.value = '';
         };
 
+        if (!/^[a-zA-Z0-9._-]{3,30}$/.test(username)) {
+            return alertCenter({
+                t: 'Tên đăng nhập không hợp lệ',
+                m: 'Tên đăng nhập dài 3–30 ký tự, chỉ gồm chữ cái không dấu, chữ số và ký tự (., _, -), không chứa khoảng trắng.',
+                ok: 'Nhập lại',
+                danger: 1,
+                onClose: () => $('#f input[name=reg_handle]')?.focus()
+            });
+        }
+
+        const unameLow = username.toLowerCase();
+        if (D.users.some(x => (x.username || '').trim().toLowerCase() === unameLow)) {
+            return alertCenter({
+                t: 'Tên đăng nhập đã tồn tại',
+                m: `Tên đăng nhập "${username}" đã được sử dụng. Vui lòng chọn tên đăng nhập khác.`,
+                ok: 'Đổi tên đăng nhập',
+                danger: 1,
+                onClose: () => $('#f input[name=reg_handle]')?.focus()
+            });
+        }
+
         if (!/^\S+@\S+\.\S+$/.test(email)) {
             return alertCenter({
                 t: 'Email không hợp lệ',
@@ -1332,7 +1368,8 @@ function mountRegisterForm() {
             });
         }
 
-        if (D.users.some(x => x.email == email)) {
+        const emailLow = email.toLowerCase();
+        if (D.users.some(x => (x.email || '').trim().toLowerCase() === emailLow)) {
             return alertCenter({
                 t: 'Tài khoản đã tồn tại',
                 m: `Email ${email} đã có tài khoản trong hệ thống. Bạn có muốn chuyển sang trang Đăng nhập ngay không?`,
@@ -1343,12 +1380,23 @@ function mountRegisterForm() {
             });
         }
 
-        if (!/^0\d{9}$/.test((v.phone || '').trim())) {
+        if (!/^0\d{9}$/.test(phone)) {
             return alertCenter({
                 t: 'Số điện thoại không hợp lệ',
                 m: 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.',
                 ok: 'Nhập lại',
                 danger: 1,
+                onClose: () => $('#f input[name=phone]')?.focus()
+            });
+        }
+
+        if (D.users.some(x => (x.phone || '').trim() === phone)) {
+            return alertCenter({
+                t: 'Số điện thoại đã tồn tại',
+                m: `Số điện thoại ${phone} đã được đăng ký cho một tài khoản khác. Bạn có muốn chuyển sang trang Đăng nhập ngay không?`,
+                ok: 'Chuyển sang đăng nhập',
+                cancel: 'Dùng số khác',
+                onOk: () => login(phone),
                 onClose: () => $('#f input[name=phone]')?.focus()
             });
         }
@@ -1388,9 +1436,10 @@ function mountRegisterForm() {
         const n = {
             id: nid(),
             name: fullName,
+            username,
             email,
             pw: hp(v.pw),
-            phone: (v.phone || '').trim(),
+            phone,
             date: today(),
             role: emp ? 'employer' : 'seeker',
             links: {}
@@ -1419,7 +1468,7 @@ function mountRegisterForm() {
 
         save();
         toast('Đăng ký thành công, vui lòng đăng nhập');
-        login(email);
+        login(username);
     };
 }
 
@@ -1427,14 +1476,14 @@ function mountLoginForm() {
     const formEl = $('#f');
     if (!formEl) return;
 
-    const refreshLock = mountLockTimer(() => 'login:' + (($('#f input[name=email]')?.value || '').trim() || '_default'));
+    const refreshLock = mountLockTimer(() => 'login:' + (($('#f input[name=email]')?.value || '').trim().toLowerCase() || '_default'));
     $('#f input[name=email]')?.addEventListener('input', refreshLock);
 
     formEl.onsubmit = e => {
         e.preventDefault();
         const v = Object.fromEntries(new FormData(e.target));
-        const email = (v.email || '').trim();
-        const lockKey = 'login:' + (email || '_default');
+        const identifier = (v.email || '').trim();
+        const lockKey = 'login:' + (identifier.toLowerCase() || '_default');
         const remLock = getLockRemaining(lockKey);
 
         if (remLock > 0) {
@@ -1446,7 +1495,7 @@ function mountLoginForm() {
             });
         }
 
-        const byEmail = D.users.find(x => x.email == email);
+        const matchedUser = findUserByLoginIdentifier(identifier);
         const focusPw = () => {
             const pw = $('#f input[name=pw]');
             if (pw) {
@@ -1455,24 +1504,24 @@ function mountLoginForm() {
             }
         };
 
-        if (!byEmail) {
+        if (!matchedUser) {
             const st = recordFailure(lockKey);
             refreshLock();
             const pwCheck = validatePassword(v.pw);
             return alertCenter({
                 t: 'Đăng nhập thất bại',
                 m: st.locked
-                    ? `Email hoặc mật khẩu không chính xác. Vui lòng thử lại sau ${fmtSec(st.remSec)} (${st.remSec} giây).`
+                    ? `Thông tin đăng nhập hoặc mật khẩu không chính xác. Vui lòng thử lại sau ${fmtSec(st.remSec)} (${st.remSec} giây).`
                     : !pwCheck.ok
-                    ? `Email hoặc mật khẩu không chính xác. Lưu ý: ${pwCheck.msg} (Còn ${st.remTry} lần thử).`
-                    : `Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại (còn ${st.remTry} lần thử trước khi chờ ${LOCK_SECONDS} giây).`,
+                    ? `Thông tin đăng nhập hoặc mật khẩu không chính xác. Lưu ý: ${pwCheck.msg} (Còn ${st.remTry} lần thử).`
+                    : `Thông tin đăng nhập hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại (còn ${st.remTry} lần thử trước khi chờ ${LOCK_SECONDS} giây).`,
                 ok: 'Thử lại',
                 danger: 1,
                 onClose: focusPw
             });
         }
 
-        if (byEmail.pw != hp(v.pw)) {
+        if (matchedUser.pw != hp(v.pw)) {
             const st = recordFailure(lockKey);
             refreshLock();
             const pwCheck = validatePassword(v.pw);
@@ -1489,7 +1538,7 @@ function mountLoginForm() {
             });
         }
 
-        if (byEmail.locked) {
+        if (matchedUser.locked) {
             return alertCenter({
                 t: 'Tài khoản bị khóa',
                 m: 'Tài khoản của bạn đã bị tạm khóa. Vui lòng liên hệ quản trị viên.',
@@ -1500,16 +1549,16 @@ function mountLoginForm() {
 
         clearFailure(lockKey);
         S.authPrefill = null;
-        S.u = byEmail;
-        rememberLoggedUser(byEmail.id);
+        S.u = matchedUser;
+        rememberLoggedUser(matchedUser.id);
 
         try {
-            localStorage.setItem(K + 'u', byEmail.id);
+            localStorage.setItem(K + 'u', matchedUser.id);
         } catch (e) {}
 
-        S.tab = byEmail.role == 'seeker'
+        S.tab = matchedUser.role == 'seeker'
             ? 'home'
-            : byEmail.role == 'employer'
+            : matchedUser.role == 'employer'
             ? 'myjobs'
             : 'users';
 
@@ -1518,10 +1567,10 @@ function mountLoginForm() {
 
         promptSavePassword({
             provider: 'normal',
-            email,
+            email: identifier,
             pw: v.pw,
-            role: byEmail.role == 'employer' ? 'Nhà tuyển dụng' : 'Ứng viên',
-            name: byEmail.name
+            role: matchedUser.role == 'employer' ? 'Nhà tuyển dụng' : 'Ứng viên',
+            name: matchedUser.name
         });
     };
 }

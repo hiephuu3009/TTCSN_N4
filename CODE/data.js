@@ -15,6 +15,7 @@ const seed = () => ({
         {
             id: 1,
             name: 'Quản trị viên',
+            username: 'admin',
             email: 'admin@demo.vn',
             pw: hp('123456'),
             role: 'admin'
@@ -22,9 +23,11 @@ const seed = () => ({
         {
             id: 2,
             name: 'Công ty ABC',
+            username: 'congtyabc',
             email: 'nt@demo.vn',
             pw: hp('123456'),
             role: 'employer',
+            phone: '0911111111',
             company: {
                 name: 'Công ty ABC',
                 addr: 'Hà Nội',
@@ -35,6 +38,7 @@ const seed = () => ({
         {
             id: 3,
             name: 'Nguyễn Văn A',
+            username: 'nguyenvana',
             email: 'uv@demo.vn',
             pw: hp('123456'),
             role: 'seeker',
@@ -104,6 +108,18 @@ try {
 D = D || seed();
 D.notes = D.notes || [];
 D.trash = D.trash || []; // thùng rác: các mục đã xóa, có thể khôi phục
+const defaultDemoMeta = {
+    'admin@demo.vn': { username: 'admin' },
+    'nt@demo.vn': { username: 'congtyabc', phone: '0911111111' },
+    'uv@demo.vn': { username: 'nguyenvana', phone: '0900000000' }
+};
+D.users.forEach(u => {
+    const meta = defaultDemoMeta[u.email];
+    if (meta) {
+        if (!u.username) u.username = meta.username;
+        if (meta.phone && !u.phone) u.phone = meta.phone;
+    }
+});
 D.jobs.forEach(j => { j.ind = j.ind || IND[0]; j.exp = j.exp || EXP[0]; j.ben = j.ben || ''; j.dl = j.dl || '2027-12-31'; j.views = j.views || 0; });
 
 try {
