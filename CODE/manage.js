@@ -102,9 +102,163 @@ const setJob = (id, s) => {
     });
 };
 
+const IV_MODE = ['Trực tiếp', 'Trực tuyến (Online)'];
+
+const todayIso = () => {
+    const n = new Date();
+    const pad = x => String(x).padStart(2, '0');
+    return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`;
+};
+
+const fmtIso = d => {
+    if (!d) return '';
+    const p = String(d).split('-');
+    return p.length == 3 ? `${p[2]}/${p[1]}/${p[0]}` : d;
+};
+
+const ivHtml = iv => {
+    if (!iv || !iv.date) return '<span class="m">—</span>';
+    const isOnline = (iv.mode || '').includes('Online');
+    const place = iv.place || '';
+    const isUrl = /^https?:\/\//i.test(place);
+    return `
+        <div class="iv-card">
+            <div class="iv-card-hd">
+                <span class="iv-time">${IC.calendar} <b>${esc(iv.time || '')}${iv.time ? ' · ' : ''}${esc(fmtIso(iv.date))}</b></span>
+                <span class="iv-mode ${isOnline ? 'online' : ''}">${isOnline ? 'Online' : 'Trực tiếp'}</span>
+            </div>
+            ${place ? `<div class="iv-place">${IC.pin} ${isUrl ? `<a href="${esc(place)}" target="_blank" rel="noopener">${esc(place)}</a>` : esc(place)}</div>` : ''}
+            ${iv.note ? `<div class="iv-note">${esc(iv.note)}</div>` : ''}
+        </div>
+    `;
+};
+
+function interviewForm(id) {
+    const a = D.apps.find(x => x.id == id);
+    if (!a) return;
+
+    const job = J(a.jid);
+    const cand = U(a.uid);
+    const cur = a.interview || {};
+    const defMode = cur.mode || IV_MODE[0];
+    const defPlace = cur.place ?? S.u?.company?.addr ?? '';
+
+    modal(`
+        <form id="iv-form" class="iv-md">
+            <div class="iv-md-hd">
+                <div class="iv-md-title">
+                    <div class="iv-md-ic">${IC.calendar}</div>
+                    <div>
+                        <h3>${cur.date ? 'Cập nhật lịch phỏng vấn' : 'Đặt lịch hẹn phỏng vấn'}</h3>
+                        <p class="m" style="margin:2px 0 0">Chọn thời gian và hình thức để gửi thông báo đến ứng viên.</p>
+                    </div>
+                </div>
+                <button type="button" class="md-x" onclick="closeM()" aria-label="Đóng">✕</button>
+            </div>
+
+            <div class="iv-md-body">
+                <div class="iv-cand-box">
+                    ${av(cand, 40)}
+                    <div class="iv-cand-tx">
+                        <b>${esc(cand.name)}</b>
+                        <span>Ứng tuyển: ${esc(job.title)}</span>
+                    </div>
+                </div>
+
+                <div class="iv-grid-2">
+                    <label>
+                        <span class="fl">Ngày phỏng vấn</span>
+                        <input name="date" type="date" value="${esc(cur.date || todayIso())}" min="${todayIso()}" required>
+                    </label>
+                    <label>
+                        <span class="fl">Giờ phỏng vấn</span>
+                        <input name="time" type="time" value="${esc(cur.time || '09:00')}" required>
+                    </label>
+                </div>
+
+                <div class="iv-field">
+                    <span class="fl">Hình thức phỏng vấn</span>
+                    <div class="iv-mode-grid">
+                        ${IV_MODE.map(m => `
+                            <label class="iv-mode-opt ${m == defMode ? 'on' : ''}">
+                                <input type="radio" name="mode" value="${esc(m)}" ${m == defMode ? 'checked' : ''}>
+                                <span class="iv-mode-dot"></span>
+                                <span>${esc(m)}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <label>
+                    <span class="fl" id="iv-place-lbl">${defMode.includes('Online') ? 'Link phòng họp trực tuyến' : 'Địa điểm phỏng vấn'}</span>
+                    <input
+                        name="place"
+                        id="iv-place-inp"
+                        type="text"
+                        value="${esc(defPlace)}"
+                        placeholder="${defMode.includes('Online') ? 'Dán link Google Meet, Zoom, Microsoft Teams...' : 'Nhập địa chỉ văn phòng, tầng, phòng họp...'}"
+                    >
+                </label>
+
+                <label style="margin-bottom:0">
+                    <span class="fl">Ghi chú cho ứng viên</span>
+                    <textarea name="note" rows="3" placeholder="VD: Vui lòng mang theo CV bản cứng và có mặt trước 10 phút...">${esc(cur.note || '')}</textarea>
+                </label>
+            </div>
+
+            <div class="row iv-md-ft">
+                <button type="button" class="b2" onclick="closeM()">Hủy</button>
+                <button type="submit" class="b iv-sub-btn">${IC.calendar} ${cur.date ? 'Cập nhật lịch hẹn' : 'Xác nhận hẹn phỏng vấn'}</button>
+            </div>
+        </form>
+    `);
+
+    const f = $('#iv-form');
+    f.querySelectorAll('input[name=mode]').forEach(r => {
+        r.onchange = () => {
+            f.querySelectorAll('.iv-mode-opt').forEach(el => el.classList.toggle('on', el.querySelector('input').checked));
+            const online = r.value.includes('Online');
+            $('#iv-place-lbl').textContent = online ? 'Link phòng họp trực tuyến' : 'Địa điểm phỏng vấn';
+            $('#iv-place-inp').placeholder = online
+                ? 'Dán link Google Meet, Zoom, Microsoft Teams...'
+                : 'Nhập địa chỉ văn phòng, tầng, phòng họp...';
+        };
+    });
+
+    f.onsubmit = e => {
+        e.preventDefault();
+        const v = Object.fromEntries(new FormData(e.target));
+        a.status = 'Hẹn phỏng vấn';
+        a.interview = {
+            date: v.date,
+            time: v.time,
+            mode: v.mode,
+            place: (v.place || '').trim(),
+            note: (v.note || '').trim()
+        };
+
+        const when = `${v.time} ngày ${fmtIso(v.date)}`;
+        const where = a.interview.place ? ` (${v.mode} – ${a.interview.place})` : ` (${v.mode})`;
+        notify(a.uid, `Hẹn phỏng vấn "${job.title}" lúc ${when}${where}`);
+
+        save();
+        closeM();
+        toast('Đã lưu lịch hẹn phỏng vấn');
+        render();
+    };
+}
+
 const setApp = (id, s) => {
     const a = D.apps.find(a => a.id == id);
+    if (!a) return;
+
+    if (s == 'Hẹn phỏng vấn') {
+        render();
+        return interviewForm(id);
+    }
+
     a.status = s;
+    delete a.interview;
     notify(a.uid, 'Hồ sơ "' + J(a.jid).title + '": ' + s);
 
     save();
@@ -634,11 +788,15 @@ function bell() {
 
 function exportCsv() {
     const rows = [['Chỉ số', 'Giá trị'],
-        ['Tổng tài khoản', D.users.length], ['Tổng tin tuyển dụng', D.jobs.length],
-        ['Tin đang hoạt động', D.jobs.filter(j => j.status == 'Đã duyệt').length],
+        ['Tổng tài khoản', D.users.length],
+        ['Ứng viên tìm việc', D.users.filter(u => u.role == 'seeker').length],
+        ['Nhà tuyển dụng', D.users.filter(u => u.role == 'employer').length],
+        ['Tổng tin tuyển dụng', D.jobs.length],
+        ['Tin đang hoạt động', vis().filter(j => !expired(j)).length],
         ['Tin chờ duyệt', D.jobs.filter(j => j.status == 'Chờ duyệt').length],
         ['Tin đã đóng', D.jobs.filter(j => j.status == 'Đã đóng').length],
-        ['Tổng lượt ứng tuyển', D.apps.length]];
+        ['Tổng hồ sơ ứng tuyển', D.apps.length],
+        ['Hẹn phỏng vấn', D.apps.filter(a => a.status == 'Hẹn phỏng vấn').length]];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' }));
     a.download = 'bao-cao.csv';
@@ -647,18 +805,25 @@ function exportCsv() {
 
 // ===== Thống kê hệ thống =====
 const SV = {
-    seekers:   ['user',      'Ứng viên tìm việc',  () => D.users.filter(u => u.role == 'seeker').length,   'Người dùng'],
-    employers: ['building',  'Nhà tuyển dụng',     () => D.users.filter(u => u.role == 'employer').length, 'Người dùng'],
-    jobs:      ['file',      'Tin tuyển dụng',     () => D.jobs.length,                                    'Tin tuyển dụng'],
-    apps:      ['send',      'Hồ sơ ứng tuyển',    () => D.apps.length,                                    'Hồ sơ ứng tuyển'],
-    active:    ['briefcase', 'Tin đang hoạt động', () => vis().filter(j => !expired(j)).length,            'Tin tuyển dụng']
+    seekers:    ['user',      'Ứng viên tìm việc',  () => D.users.filter(u => u.role == 'seeker').length,           'Người dùng',      'u'],
+    employers:  ['building',  'Nhà tuyển dụng',     () => D.users.filter(u => u.role == 'employer').length,         'Người dùng',      'u'],
+    jobs:       ['file',      'Tin tuyển dụng',     () => D.jobs.length,                                            'Tin tuyển dụng',  'j'],
+    active:     ['briefcase', 'Tin đang hoạt động', () => vis().filter(j => !expired(j)).length,                    'Tin tuyển dụng',  'j'],
+    apps:       ['send',      'Hồ sơ ứng tuyển',    () => D.apps.length,                                            'Hồ sơ ứng tuyển', 'a'],
+    interviews: ['calendar',  'Hẹn phỏng vấn',      () => D.apps.filter(a => a.status == 'Hẹn phỏng vấn').length,   'Hồ sơ ứng tuyển', 'i']
 };
+
+const SV_GROUPS = [
+    ['Người dùng',      ['seekers', 'employers']],
+    ['Tin tuyển dụng',  ['jobs', 'active']],
+    ['Hồ sơ & Phỏng vấn', ['apps', 'interviews']]
+];
 
 const SV_RANGE = ['Tháng này', 'Quý này', 'Năm nay', 'Năm ngoái', 'Tất cả'];
 const SV_TYPE = ['Tất cả', 'Người dùng', 'Tin tuyển dụng', 'Hồ sơ ứng tuyển'];
 
 const SV_COLOR = {
-    'Đã nộp': '#d97706', 'Đã tiếp nhận': '#059669', 'Hẹn phỏng vấn': '#2563eb', 'Từ chối': '#dc2626',
+    'Đã nộp': '#d97706', 'Đã tiếp nhận': '#059669', 'Hẹn phỏng vấn': '#7c3aed', 'Từ chối': '#dc2626',
     'Đã duyệt': '#059669', 'Chờ duyệt': '#d97706', 'Ẩn': '#94a3b8', 'Đã đóng': '#64748b',
     'Người tìm việc': '#2563eb', 'Nhà tuyển dụng': '#0f766e'
 };
@@ -684,7 +849,10 @@ function statDetailView() {
                 <h2>Chi tiết thống kê</h2>
                 <p class="m" style="margin:2px 0 0">Phân tích theo chỉ số: <b>${SV[S.sv][1]}</b></p>
             </div>
-            <button class="b2" onclick="statExit()">← Quay lại tổng quan</button>
+            <button type="button" class="sv-back" onclick="statExit()">
+                <svg class="ic" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                <span>Quay lại tổng quan</span>
+            </button>
         </div>
 
         <div class="box">
@@ -820,7 +988,6 @@ function statDraw() {
     const cnt = (l, k, names) => names.map(n => [n, l.filter(x => x[k] == n).length, SV_COLOR[n]]);
 
     const seeker = us.filter(u => u.role == 'seeker'), emp = us.filter(u => u.role == 'employer');
-    const OK = ['Đã tiếp nhận', 'Hẹn phỏng vấn'];
     const JST = ['Đã duyệt', 'Chờ duyệt', 'Từ chối', 'Ẩn', 'Đã đóng'];
 
     let bt, series, pt, pie;
@@ -834,10 +1001,11 @@ function statDraw() {
         pt = 'Cơ cấu trạng thái tin tuyển dụng';
         pie = cnt(js, 'status', JST);
     } else if (t == 'Hồ sơ ứng tuyển') {
-        bt = 'Số hồ sơ ứng tuyển theo tháng';
+        bt = 'Số hồ sơ ứng tuyển & hẹn phỏng vấn theo tháng';
         series = [
             { n: 'Hồ sơ nộp', c: '#2563eb', v: monthly(as, yr, () => true) },
-            { n: 'Tiếp nhận / Phỏng vấn', c: '#059669', v: monthly(as, yr, a => OK.includes(a.status)) }
+            { n: 'Đã tiếp nhận', c: '#059669', v: monthly(as, yr, a => a.status == 'Đã tiếp nhận') },
+            { n: 'Hẹn phỏng vấn', c: '#7c3aed', v: monthly(as, yr, a => a.status == 'Hẹn phỏng vấn') }
         ];
         pt = 'Cơ cấu trạng thái hồ sơ';
         pie = cnt(as, 'status', ST);
@@ -872,6 +1040,71 @@ function statDraw() {
             <div class="sv-panel">
                 <h4>${pt}</h4>
                 ${pieSvg(pie)}
+            </div>
+        </div>
+    `;
+}
+
+function statOverviewHtml() {
+    const yr = new Date().getFullYear();
+    const totalJobs = D.jobs.length;
+    const activeJobs = vis().filter(j => !expired(j)).length;
+    const totalApps = D.apps.length;
+    const ivApps = D.apps.filter(a => a.status == 'Hẹn phỏng vấn').length;
+
+    const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
+    const avgApp = totalJobs ? (totalApps / totalJobs).toFixed(1) : '0';
+
+    const series = [
+        { n: 'Tin đăng', c: '#059669', v: monthly(D.jobs, yr, () => true) },
+        { n: 'Hồ sơ nộp', c: '#2563eb', v: monthly(D.apps, yr, () => true) },
+        { n: 'Hẹn phỏng vấn', c: '#7c3aed', v: monthly(D.apps, yr, a => a.status == 'Hẹn phỏng vấn') }
+    ];
+
+    const lg = series.map(s => `
+        <span><i class="sv-dot" style="background:${s.c}"></i>${esc(s.n)}: <b>${s.v.reduce((a, b) => a + b, 0)}</b></span>
+    `).join('');
+
+    const pie = ST.map(n => [n, D.apps.filter(a => a.status == n).length, SV_COLOR[n]]);
+
+    return `
+        <div class="sv-ov-sec">
+            <div class="sec-head" style="margin-bottom:14px">
+                <div>
+                    <h3 style="margin:0;font-size:17px">Thống kê tổng quan</h3>
+                    <p class="m" style="margin:2px 0 0">Tổng hợp hoạt động tuyển dụng và hiệu quả xử lý hồ sơ trong năm ${yr}.</p>
+                </div>
+            </div>
+
+            <div class="sv-kpi-strip">
+                <div class="sv-kpi">
+                    <span class="sv-kpi-l">Tỷ lệ tin đang hoạt động</span>
+                    <div class="sv-kpi-v"><b>${pct(activeJobs, totalJobs)}%</b><span class="m">${activeJobs}/${totalJobs} tin</span></div>
+                    <div class="sv-kpi-bar"><i style="width:${pct(activeJobs, totalJobs)}%;background:#059669"></i></div>
+                </div>
+                <div class="sv-kpi">
+                    <span class="sv-kpi-l">Tỷ lệ hồ sơ hẹn phỏng vấn</span>
+                    <div class="sv-kpi-v"><b>${pct(ivApps, totalApps)}%</b><span class="m">${ivApps}/${totalApps} hồ sơ</span></div>
+                    <div class="sv-kpi-bar"><i style="width:${pct(ivApps, totalApps)}%;background:#7c3aed"></i></div>
+                </div>
+                <div class="sv-kpi">
+                    <span class="sv-kpi-l">Trung bình hồ sơ / tin tuyển dụng</span>
+                    <div class="sv-kpi-v"><b>${avgApp}</b><span class="m">hồ sơ / tin</span></div>
+                    <div class="sv-kpi-bar"><i style="width:${Math.min(100, Math.round((totalApps / Math.max(1, totalJobs)) * 25))}%;background:#2563eb"></i></div>
+                </div>
+            </div>
+
+            <div class="sv-res">
+                <div class="sv-panel">
+                    <h4>Hoạt động tuyển dụng theo tháng (Năm ${yr})</h4>
+                    <div class="sv-lg">${lg}</div>
+                    ${barSvg(series)}
+                </div>
+
+                <div class="sv-panel">
+                    <h4>Cơ cấu trạng thái hồ sơ</h4>
+                    ${pieSvg(pie)}
+                </div>
             </div>
         </div>
     `;

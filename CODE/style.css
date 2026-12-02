@@ -2768,25 +2768,74 @@ input[type=file] {
 /* ========================================
    15. THỐNG KÊ HỆ THỐNG (KPI CARDS)
 ======================================== */
-.sv-cards {
+.sv-groups {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.sv-group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    background: var(--sf-sub);
+    border: 1px solid var(--bd);
+    border-radius: calc(var(--radius) + 2px);
+}
+
+.sv-group-hd {
+    margin: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--bd);
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--mu);
+}
+
+.sv-group-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 .sv-card {
-    padding: 20px;
+    padding: 18px 20px;
     cursor: pointer;
     background: var(--sf);
     border: 1px solid var(--bd);
     border-radius: var(--radius);
     box-shadow: var(--shadow-sm);
-    transition: border-color 0.15s, box-shadow 0.15s;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 
 .sv-card:hover {
     border-color: var(--pr);
     box-shadow: var(--shadow);
+    transform: translateY(-1px);
+}
+
+.sv-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.sv-more {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mu);
+    opacity: 0;
+    transition: opacity 0.15s, color 0.15s;
+}
+
+.sv-card:hover .sv-more {
+    opacity: 1;
+    color: var(--pr);
 }
 
 .sv-ic {
@@ -2798,7 +2847,26 @@ input[type=file] {
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 12px;
+}
+
+.sv-ic-u {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.sv-ic-j {
+    background: #ecfdf5;
+    color: #059669;
+}
+
+.sv-ic-a {
+    background: #fffbeb;
+    color: #d97706;
+}
+
+.sv-ic-i {
+    background: #f5f3ff;
+    color: #7c3aed;
 }
 
 .sv-ic .ic {
@@ -2898,6 +2966,339 @@ input[type=file] {
     margin-left: auto;
 }
 
+.sv-ov-sec {
+    margin-top: 0;
+}
+
+.sv-detail-sec {
+    margin-top: 28px;
+}
+
+.sv-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border-radius: 9px;
+    background: var(--pr-light);
+    color: var(--pr);
+    border: 1.5px solid var(--pr-border);
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: var(--shadow-sm);
+    transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.sv-back .ic {
+    width: 16px;
+    height: 16px;
+    vertical-align: 0;
+}
+
+.sv-back:hover {
+    background: var(--pr);
+    color: #fff;
+    border-color: var(--pr);
+    transform: translateX(-2px);
+}
+
+.sv-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.sv-kpi {
+    padding: 16px 18px;
+    background: var(--sf);
+    border: 1px solid var(--bd);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+}
+
+.sv-kpi-l {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--mu);
+}
+
+.sv-kpi-v {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 6px 0 10px;
+}
+
+.sv-kpi-v b {
+    font-family: "Plus Jakarta Sans", sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--tx);
+}
+
+.sv-kpi-bar {
+    height: 6px;
+    border-radius: 99px;
+    background: var(--sf-sub);
+    overflow: hidden;
+}
+
+.sv-kpi-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.25s ease;
+}
+
+/* Hẹn phỏng vấn: thẻ hiển thị & hộp thoại đặt lịch */
+.iv-card {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 195px;
+    padding: 8px 11px;
+    background: linear-gradient(135deg, #faf5ff 0%, #f5f3ff 100%);
+    border: 1px solid #ddd6fe;
+    border-radius: 9px;
+}
+
+.iv-card-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.iv-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #5b21b6;
+    font-size: 12.5px;
+}
+
+.iv-time .ic {
+    width: 14px;
+    height: 14px;
+    color: #7c3aed;
+    flex-shrink: 0;
+}
+
+.iv-mode {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 99px;
+    background: #ede9fe;
+    color: #6d28d9;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.iv-mode.online {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.iv-place {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    font-size: 12.5px;
+    color: var(--tx2);
+    line-height: 1.4;
+}
+
+.iv-place .ic {
+    width: 13px;
+    height: 13px;
+    margin-top: 2px;
+    color: var(--mu);
+    flex-shrink: 0;
+}
+
+.iv-place a {
+    color: var(--pr);
+    text-decoration: none;
+    word-break: break-all;
+}
+
+.iv-place a:hover {
+    text-decoration: underline;
+}
+
+.iv-note {
+    font-size: 12px;
+    color: var(--mu);
+    font-style: italic;
+    padding-top: 4px;
+    border-top: 1px dashed #ddd6fe;
+}
+
+#M .md:has(.iv-md) {
+    max-width: 520px;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 14px;
+}
+
+.iv-md-hd {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 22px;
+    background: linear-gradient(135deg, #f8fafc 0%, #f5f3ff 100%);
+    border-bottom: 1px solid var(--bd);
+}
+
+.iv-md-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.iv-md-title h3 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--tx);
+}
+
+.iv-md-ic {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #ede9fe;
+    color: #7c3aed;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.iv-md-ic .ic {
+    width: 20px;
+    height: 20px;
+}
+
+.iv-md-body {
+    padding: 18px 22px;
+}
+
+.iv-cand-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    background: var(--bg);
+    border: 1px solid var(--bd);
+    border-radius: 10px;
+}
+
+.iv-cand-tx {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.iv-cand-tx b {
+    font-size: 14px;
+    color: var(--tx);
+}
+
+.iv-cand-tx span {
+    font-size: 12.5px;
+    color: var(--mu);
+}
+
+.iv-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.iv-field {
+    margin-bottom: 14px;
+}
+
+.iv-mode-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.iv-mode-opt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--bd);
+    border-radius: 9px;
+    background: var(--sf);
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--tx2);
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.iv-mode-opt input {
+    display: none;
+}
+
+.iv-mode-dot {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 2px solid var(--bd-strong);
+    flex-shrink: 0;
+    position: relative;
+}
+
+.iv-mode-opt.on {
+    border-color: #7c3aed;
+    background: #f5f3ff;
+    color: #5b21b6;
+    font-weight: 600;
+}
+
+.iv-mode-opt.on .iv-mode-dot {
+    border-color: #7c3aed;
+}
+
+.iv-mode-opt.on .iv-mode-dot::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    background: #7c3aed;
+}
+
+.iv-md-ft {
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 22px;
+    border-top: 1px solid var(--bd);
+    background: var(--sf);
+}
+
+.iv-sub-btn {
+    background: #7c3aed;
+    border-color: #7c3aed;
+}
+
+.iv-sub-btn:hover {
+    background: #6d28d9;
+    border-color: #6d28d9;
+}
+
 /* ========================================
    16. RESPONSIVE
 ======================================== */
@@ -2908,12 +3309,22 @@ input[type=file] {
     .bar-q, .bar-btn {
         grid-column: 1 / -1;
     }
+    .sv-groups, .sv-kpi-strip {
+        grid-template-columns: 1fr;
+    }
+    .sv-group-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
     .sv-res {
         grid-template-columns: 1fr;
     }
 }
 
 @media (max-width: 640px) {
+    .sv-group-list, .iv-grid-2, .iv-mode-grid {
+        grid-template-columns: 1fr;
+    }
     .hd-in, main, .ft-in {
         padding-left: 16px;
         padding-right: 16px;

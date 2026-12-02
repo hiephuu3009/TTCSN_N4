@@ -97,7 +97,7 @@ const V = {
             ${sbox()}
         </div>
     ` + tbl(
-        ['Vị trí ứng tuyển', 'Doanh nghiệp', 'Ngày nộp', 'Trạng thái', 'Thao tác'],
+        ['Vị trí ứng tuyển', 'Doanh nghiệp', 'Ngày nộp', 'Trạng thái', 'Lịch phỏng vấn', 'Thao tác'],
 
         D.apps.filter(a => a.uid == S.u.id && hit(J(a.jid).title, J(a.jid).company))
             .map(a => `
@@ -106,6 +106,7 @@ const V = {
                     <td>${esc(J(a.jid).company)}</td>
                     <td>${a.date}</td>
                     <td>${tg(a.status)}</td>
+                    <td>${a.status == 'Hẹn phỏng vấn' ? ivHtml(a.interview) : '<span class="m">—</span>'}</td>
                     <td>${a.status == 'Đã nộp' ? `<button class="bd btn-sm" onclick="withdraw(${a.id})">Rút hồ sơ</button>` : '<span class="m">—</span>'}</td>
                 </tr>
             `)
@@ -267,7 +268,7 @@ const V = {
                 </div>
             </div>
         ` + tbl(
-            ['Ứng viên', 'Vị trí ứng tuyển', 'Ngày nộp', 'Trạng thái', 'Xử lý hồ sơ'],
+            ['Ứng viên', 'Vị trí ứng tuyển', 'Ngày nộp', 'Trạng thái', 'Lịch phỏng vấn', 'Xử lý hồ sơ'],
 
             r.map(a => `
                 <tr>
@@ -275,6 +276,7 @@ const V = {
                     <td>${esc(J(a.jid).title)}</td>
                     <td>${a.date}</td>
                     <td>${tg(a.status)}</td>
+                    <td>${a.status == 'Hẹn phỏng vấn' ? ivHtml(a.interview) : '<span class="m">—</span>'}</td>
 
                     <td class="row">
                         <button class="b2 btn-sm" onclick="cvView(${a.cid})">Xem CV</button>
@@ -286,6 +288,8 @@ const V = {
                                 </option>
                             `).join('')}
                         </select>
+
+                        ${a.status == 'Hẹn phỏng vấn' ? `<button class="b2 btn-sm" onclick="interviewForm(${a.id})">${a.interview?.date ? 'Đổi lịch' : 'Đặt lịch'}</button>` : ''}
 
                         <button class="bd btn-sm" onclick="appDel(${a.id})">Xóa</button>
                     </td>
@@ -381,19 +385,43 @@ const V = {
             <div class="sec-head">
                 <div>
                     <h2>Báo cáo &amp; Thống kê</h2>
-                    <p class="m" style="margin:2px 0 0">Chọn từng chỉ số bên dưới để xem biểu đồ phân tích chi tiết.</p>
+                    <p class="m" style="margin:2px 0 0">Tổng quan hoạt động tuyển dụng và các chỉ số phân tích chi tiết.</p>
                 </div>
                 <button class="b2" onclick="exportCsv()">Xuất báo cáo CSV</button>
             </div>
 
-            <div class="sv-cards">
-                ${Object.entries(SV).map(([k, [ic, l, n]]) => `
-                    <div class="sv-card" onclick="statOpen('${k}')">
-                        <div class="sv-ic">${IC[ic]}</div>
-                        <div class="sv-l">${l}</div>
-                        <div class="sv-n">${n()}</div>
+            ${statOverviewHtml()}
+
+            <div class="sv-detail-sec">
+                <div class="sec-head" style="margin-bottom:14px">
+                    <div>
+                        <h3 style="margin:0;font-size:17px">Chỉ số chi tiết</h3>
+                        <p class="m" style="margin:2px 0 0">Chọn từng chỉ số bên dưới để xem biểu đồ phân tích theo thời gian.</p>
                     </div>
-                `).join('')}
+                </div>
+
+                <div class="sv-groups">
+                    ${SV_GROUPS.map(([title, keys]) => `
+                        <section class="sv-group">
+                            <h3 class="sv-group-hd">${title}</h3>
+                            <div class="sv-group-list">
+                                ${keys.map(k => {
+                                    const [ic, l, n, , tone] = SV[k];
+                                    return `
+                                        <div class="sv-card" onclick="statOpen('${k}')">
+                                            <div class="sv-card-top">
+                                                <div class="sv-ic sv-ic-${tone}">${IC[ic]}</div>
+                                                <span class="sv-more">Chi tiết →</span>
+                                            </div>
+                                            <div class="sv-l">${l}</div>
+                                            <div class="sv-n">${n()}</div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </section>
+                    `).join('')}
+                </div>
             </div>
         `;
     }
