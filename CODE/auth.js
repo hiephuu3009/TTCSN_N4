@@ -3,8 +3,15 @@ const LOCK_SECONDS = 60;
 const LOCK_KEY = K + '_lock';
 const CRED_KEY = K + '_creds';
 const RECENT_KEY = K + '_recent';
+const DEVICE_ACC_KEY = K + '_dev_social';
 
 const MAIL_ICON = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>`;
+
+const USER_CIRCLE_ICON = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M6.5 19.2c1.4-2.5 3.4-3.7 5.5-3.7s4.1 1.2 5.5 3.7"/></svg>`;
+
+const LOGO_MINI_ICON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>`;
+
+const AV_COLORS = ['#4f46e5', '#0284c7', '#059669', '#d97706', '#7c3aed', '#db2777', '#2563eb'];
 
 const SOCIAL_ICON = {
     google: `<svg width="18" height="18" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.5H12v4.8h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"/><path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.7-2.9z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.9C3.5 21 7.4 24 12 24z"/></svg>`,
@@ -355,6 +362,265 @@ function roleLabel() {
 }
 
 /* ========================================
+   3.5. TÀI KHOẢN GOOGLE / FACEBOOK ĐÃ LƯU SẴN TRÊN MÁY
+======================================== */
+function pickAvColor(seedStr) {
+    let h = 0;
+    const s = String(seedStr || 'a');
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return AV_COLORS[h % AV_COLORS.length];
+}
+
+function defaultDeviceAccounts(p) {
+    const seeker = D.users.find(u => u.id == 3 && u.role == 'seeker') || D.users.find(u => u.role == 'seeker');
+    const emp = D.users.find(u => u.id == 2 && u.role == 'employer') || D.users.find(u => u.role == 'employer');
+    const list = [];
+
+    if (p === 'google') {
+        if (seeker) {
+            list.push({
+                name: seeker.name,
+                email: seeker.links?.google || 'nguyenvana.uv@gmail.com',
+                uid: seeker.id,
+                role: 'seeker',
+                color: '#4f46e5'
+            });
+        }
+        if (emp) {
+            list.push({
+                name: emp.company?.name || emp.name,
+                email: emp.links?.google || 'tuyendung.abc@gmail.com',
+                uid: emp.id,
+                role: 'employer',
+                color: '#0284c7'
+            });
+        }
+    } else {
+        if (seeker) {
+            list.push({
+                name: seeker.name,
+                email: seeker.links?.facebook || 'nguyenvana.fb@gmail.com',
+                uid: seeker.id,
+                role: 'seeker',
+                color: '#1877f2'
+            });
+        }
+        if (emp) {
+            list.push({
+                name: emp.company?.name || emp.name,
+                email: emp.links?.facebook || 'fanpage.abc@gmail.com',
+                uid: emp.id,
+                role: 'employer',
+                color: '#0369a1'
+            });
+        }
+    }
+    return list;
+}
+
+function readDeviceStore() {
+    let store = null;
+    try {
+        store = JSON.parse(localStorage.getItem(DEVICE_ACC_KEY) || 'null');
+    } catch (e) {
+        store = null;
+    }
+    if (!store || typeof store !== 'object') store = {};
+    let changed = false;
+
+    for (const p of ['google', 'facebook']) {
+        if (!Array.isArray(store[p])) {
+            store[p] = defaultDeviceAccounts(p);
+            changed = true;
+        }
+    }
+    if (!store.removed || typeof store.removed !== 'object') {
+        store.removed = { google: [], facebook: [] };
+        changed = true;
+    }
+
+    if (changed) writeDeviceStore(store);
+    return store;
+}
+
+function writeDeviceStore(store) {
+    try {
+        localStorage.setItem(DEVICE_ACC_KEY, JSON.stringify(store));
+    } catch (e) {}
+}
+
+function saveDeviceAccount(p, entry) {
+    if (!entry?.email) return;
+    const provider = p === 'facebook' ? 'facebook' : 'google';
+    const email = String(entry.email).trim();
+    const emLow = email.toLowerCase();
+    const store = readDeviceStore();
+
+    const prev = store[provider].find(x => (x.email || '').toLowerCase() === emLow);
+    const item = {
+        name: (entry.name || prev?.name || email.split('@')[0]).trim(),
+        email,
+        uid: entry.uid !== undefined ? entry.uid : (prev?.uid || 0),
+        role: entry.role || prev?.role || 'seeker',
+        avatar: entry.avatar || prev?.avatar || '',
+        color: entry.color || prev?.color || pickAvColor(email)
+    };
+
+    store[provider] = [
+        item,
+        ...store[provider].filter(x => (x.email || '').toLowerCase() !== emLow)
+    ].slice(0, 8);
+
+    if (Array.isArray(store.removed?.[provider])) {
+        store.removed[provider] = store.removed[provider].filter(x => x !== emLow);
+    }
+
+    writeDeviceStore(store);
+}
+
+function clearDeviceAccountUid(p, uid, email = '') {
+    const provider = p === 'facebook' ? 'facebook' : 'google';
+    const emLow = String(email || '').toLowerCase();
+    const store = readDeviceStore();
+    let changed = false;
+
+    store[provider] = store[provider].map(item => {
+        if ((uid && item.uid == uid) || (emLow && (item.email || '').toLowerCase() === emLow)) {
+            changed = true;
+            return { ...item, uid: 0 };
+        }
+        return item;
+    });
+
+    if (changed) writeDeviceStore(store);
+}
+
+function findLinkedJobWebUser(p, acc) {
+    const provider = p === 'facebook' ? 'facebook' : 'google';
+    const emLow = String(acc?.email || '').trim().toLowerCase();
+    if (!emLow) return null;
+
+    const byLink = D.users.find(u => u.role != 'admin' && (u.links?.[provider] || '').toLowerCase() === emLow);
+    if (byLink) return byLink;
+
+    const byEmail = D.users.find(u => u.role != 'admin' && (u.email || '').toLowerCase() === emLow);
+    if (byEmail) return byEmail;
+
+    if (acc.uid) {
+        const byUid = D.users.find(u => u.id == acc.uid && u.role != 'admin');
+        if (byUid && (!byUid.links?.[provider] || byUid.links[provider].toLowerCase() === emLow)) {
+            return byUid;
+        }
+    }
+
+    return null;
+}
+
+function getDeviceSocialAccounts(p) {
+    const provider = p === 'facebook' ? 'facebook' : 'google';
+    const store = readDeviceStore();
+    const removedSet = new Set((store.removed?.[provider] || []).map(x => String(x).toLowerCase()));
+    const result = [];
+    const seen = new Set();
+
+    const pushCandidate = (raw, forceInclude = false) => {
+        const email = String(raw?.email || '').trim();
+        if (!email || !/^\S+@\S+\.\S+$/.test(email)) return;
+        const emLow = email.toLowerCase();
+        if (seen.has(emLow)) return;
+        if (!forceInclude && removedSet.has(emLow)) return;
+
+        seen.add(emLow);
+        const linked = findLinkedJobWebUser(provider, { ...raw, email });
+        const displayName = linked
+            ? (linked.company?.name || linked.name)
+            : (raw.name || email.split('@')[0]);
+
+        result.push({
+            email,
+            name: displayName,
+            uid: linked ? linked.id : (raw.uid || 0),
+            role: linked ? linked.role : (raw.role || 'seeker'),
+            avatar: (linked && (linked.avatar || linked.company?.logo)) || raw.avatar || '',
+            color: raw.color || pickAvColor(email),
+            isLinked: !!linked,
+            linkedUser: linked
+        });
+    };
+
+    // 1. Tài khoản gần đây đang đăng nhập / đã liên kết trên máy
+    for (const u of getRecentUsers()) {
+        if (u.role == 'admin') continue;
+        const linkedEm = u.links?.[provider];
+        if (linkedEm) {
+            pushCandidate({
+                email: linkedEm,
+                name: u.company?.name || u.name,
+                uid: u.id,
+                role: u.role,
+                avatar: u.avatar || u.company?.logo || ''
+            });
+        }
+    }
+
+    // 2. Tài khoản đã lưu sẵn trên thiết bị cho Google / Facebook
+    for (const item of store[provider]) {
+        pushCandidate(item);
+    }
+
+    // 3. Các tài khoản JobWeb đã liên kết Google / Facebook
+    for (const u of D.users) {
+        if (u.role == 'admin') continue;
+        const linkedEm = u.links?.[provider] || (u.via === provider ? u.email : '');
+        if (linkedEm) {
+            pushCandidate({
+                email: linkedEm,
+                name: u.company?.name || u.name,
+                uid: u.id,
+                role: u.role,
+                avatar: u.avatar || u.company?.logo || ''
+            });
+        }
+    }
+
+    // 4. Các tài khoản có mật khẩu đã lưu trên máy
+    for (const c of getSavedCreds(provider)) {
+        pushCandidate({
+            email: c.email,
+            name: c.name,
+            role: c.role == 'Nhà tuyển dụng' ? 'employer' : 'seeker'
+        });
+    }
+
+    // 5. Tài khoản Gmail mới đăng ký bằng email trên máy
+    if (provider === 'google') {
+        for (const u of D.users) {
+            if (u.role == 'admin') continue;
+            if (/@gmail\.com$/i.test(u.email || '')) {
+                pushCandidate({
+                    email: u.email,
+                    name: u.company?.name || u.name,
+                    uid: u.id,
+                    role: u.role,
+                    avatar: u.avatar || u.company?.logo || ''
+                });
+            }
+        }
+    }
+
+    return result;
+}
+
+function oauthAvatarHtml(acc, size = 36) {
+    if (acc?.avatar) {
+        return `<img class="oauth-av" style="width:${size}px;height:${size}px" src="${esc(acc.avatar)}" alt="">`;
+    }
+    const ch = esc(((acc?.name || acc?.email || '?').trim()[0] || '?').toUpperCase());
+    const bg = acc?.color || pickAvColor(acc?.email || acc?.name);
+    return `<span class="oauth-av" style="width:${size}px;height:${size}px;background:${bg};font-size:${Math.round(size / 2.25)}px">${ch}</span>`;
+}
+
+/* ========================================
    4. ĐIỀU HƯỚNG TRANG ĐĂNG NHẬP / ĐĂNG KÝ / SOCIAL
 ======================================== */
 function login(prefillEmail = '') {
@@ -373,47 +639,16 @@ function reg(mode = 'choose') {
     render();
 }
 
-function social(p, prefill = null) {
-    if (S.u) return linkSocial(p);
-
-    S.socialProvider = p === 'facebook' ? 'facebook' : 'google';
-    S.socialFrom = S.tab == 'register' ? 'register' : 'login';
-    S.socialPrefill = prefill || null;
-    S.socialOtp = null;
-    S.tab = 'social';
-    closeM();
-    render();
+function social(p) {
+    const provider = p === 'facebook' ? 'facebook' : 'google';
+    if (S.u) return openSocialChooser(provider, 'link');
+    const mode = S.tab === 'register' ? 'register' : 'login';
+    openSocialChooser(provider, mode);
 }
 
 function oneTapAccount() {
-    const recent = getRecentUsers()[0];
-    if (recent) {
-        return {
-            uid: recent.id,
-            name: recent.company?.name || recent.name,
-            email: recent.links?.google || recent.email,
-            role: recent.role == 'employer' ? 'Nhà tuyển dụng' : 'Ứng viên',
-            u: recent
-        };
-    }
-    const savedG = getSavedCreds('google')[0];
-    if (savedG) {
-        return {
-            uid: 0,
-            name: savedG.name || savedG.email.split('@')[0],
-            email: savedG.email,
-            role: savedG.role || 'Ứng viên',
-            u: { name: savedG.name || savedG.email }
-        };
-    }
-    const def = D.users.find(u => u.role == 'seeker') || D.users[0];
-    return def ? {
-        uid: def.id,
-        name: def.name,
-        email: def.links?.google || def.email,
-        role: def.role == 'employer' ? 'Nhà tuyển dụng' : 'Ứng viên',
-        u: def
-    } : null;
+    const list = getDeviceSocialAccounts('google');
+    return list[0] || null;
 }
 
 function dismissOneTap() {
@@ -424,12 +659,8 @@ function dismissOneTap() {
 function continueOneTap() {
     const acc = oneTapAccount();
     if (!acc) return social('google');
-    social('google', {
-        email: acc.email,
-        name: acc.name,
-        role: acc.role,
-        linkUid: acc.uid
-    });
+    const mode = S.tab === 'register' ? 'register' : 'login';
+    completeSocialAccount('google', acc, mode, acc.role || 'seeker');
 }
 
 function oneTapHtml() {
@@ -444,7 +675,7 @@ function oneTapHtml() {
                 <button type="button" class="onetap-x" onclick="dismissOneTap()" aria-label="Đóng">✕</button>
             </div>
             <div class="onetap-user">
-                ${av(acc.u, 38)}
+                ${oauthAvatarHtml(acc, 38)}
                 <div class="onetap-meta">
                     <b>${esc(acc.name)}</b>
                     <span>${esc(acc.email)}</span>
@@ -632,92 +863,453 @@ function authLoginPage() {
 }
 
 /* ========================================
-   7. GIAO DIỆN TRANG ĐĂNG NHẬP / ĐĂNG KÝ GOOGLE & FACEBOOK
+   7. CỬA SỔ CHỌN TÀI KHOẢN GOOGLE / FACEBOOK ĐÃ LƯU TRÊN MÁY
 ======================================== */
 function authSocialPage() {
-    const p = S.socialProvider === 'facebook' ? 'facebook' : 'google';
-    const name = p == 'google' ? 'Google' : 'Facebook';
-    const isFromReg = S.socialFrom === 'register';
-    const pre = S.socialPrefill || {};
+    // Nếu có đường dẫn cũ trỏ vào tab 'social', giữ trang Đăng nhập/Đăng ký và mở popup chọn tài khoản
+    return S.socialFrom === 'register' ? authRegisterPage() : authLoginPage();
+}
 
-    const recentUsers = getRecentUsers();
-    const linkableUsers = recentUsers.length ? recentUsers : D.users.filter(x => x.role != 'admin');
+function openSocialChooser(p, mode = 'login') {
+    const provider = p === 'facebook' ? 'facebook' : 'google';
+    const providerName = provider === 'google' ? 'Google' : 'Facebook';
+    const token = Date.now() + Math.random();
 
-    return `
-        <section class="auth-page">
-            <div class="auth-card">
-                <button type="button" class="auth-back" onclick="${isFromReg ? "reg('choose')" : 'login()'}">
-                    ← Quay lại ${isFromReg ? 'trang Đăng ký' : 'trang Đăng nhập'}
-                </button>
+    S.oauth = {
+        p: provider,
+        mode,
+        role: 'seeker',
+        view: 'scan',
+        token,
+        accounts: []
+    };
 
-                <div class="auth-head">
-                    <h2 class="social-hd" style="justify-content:center">
-                        ${SOCIAL_ICON[p]}
-                        <span>${isFromReg ? 'Đăng ký' : 'Đăng nhập'} với ${name}</span>
-                    </h2>
-                    <p class="auth-sub">Nhập thông tin tài khoản ${name} và mã xác nhận gửi đến ${name} để tiếp tục.</p>
+    modal(`
+        <div class="oauth-win oauth-${provider}" id="oauthWin">
+            <div class="oauth-bar">
+                <span class="oauth-bar-title">
+                    ${SOCIAL_ICON[provider]}
+                    <span>Đăng nhập bằng ${providerName}</span>
+                </span>
+                <button type="button" class="oauth-close" onclick="closeM()" aria-label="Đóng">✕</button>
+            </div>
+            <div class="oauth-body oauth-scan">
+                <div class="oauth-brand">
+                    <span class="oauth-logo-mark">${LOGO_MINI_ICON}</span>
+                    <span>JobWeb</span>
                 </div>
+                <div class="oauth-spinner"></div>
+                <p class="oauth-scan-text">Đang tìm tài khoản ${providerName} đã lưu sẵn trên máy...</p>
+            </div>
+        </div>
+    `);
 
-                ${savedCredsHtml(p)}
+    clearTimeout(window._oauthScanTm);
+    window._oauthScanTm = setTimeout(() => {
+        if (!S.oauth || S.oauth.token !== token || $('#M').hidden) return;
+        S.oauth.view = 'list';
+        S.oauth.accounts = getDeviceSocialAccounts(provider);
+        renderSocialChooser();
+    }, 260);
+}
 
-                <form id="f" class="auth-form">
+function setOauthRole(role) {
+    if (!S.oauth) return;
+    S.oauth.role = role === 'employer' ? 'employer' : 'seeker';
+    renderSocialChooser();
+}
+
+function renderSocialChooser() {
+    const win = $('#oauthWin');
+    if (!win || !S.oauth) return;
+
+    const { p, mode, role, view } = S.oauth;
+    const providerName = p === 'google' ? 'Google' : 'Facebook';
+    const accounts = getDeviceSocialAccounts(p);
+    S.oauth.accounts = accounts;
+
+    const subHtml = mode === 'link' && S.u
+        ? `Liên kết tới <span class="oauth-app">${esc(S.u.company?.name || S.u.name)}</span>`
+        : `Tiếp tục tới <span class="oauth-app">JobWeb</span>`;
+
+    if (view === 'other') {
+        win.innerHTML = `
+            <div class="oauth-bar">
+                <span class="oauth-bar-title">
+                    ${SOCIAL_ICON[p]}
+                    <span>Đăng nhập bằng ${providerName}</span>
+                </span>
+                <button type="button" class="oauth-close" onclick="closeM()" aria-label="Đóng">✕</button>
+            </div>
+            <div class="oauth-body">
+                <button type="button" class="oauth-back-btn" onclick="backToSocialList()">← Quay lại chọn tài khoản</button>
+                <div class="oauth-brand">
+                    <span class="oauth-logo-mark">${LOGO_MINI_ICON}</span>
+                    <span>JobWeb</span>
+                </div>
+                <h3 class="oauth-title">Sử dụng tài khoản khác</h3>
+                <p class="oauth-sub">${subHtml}</p>
+
+                <form id="oauthOtherForm" class="oauth-other-form" onsubmit="submitSocialOther(event)">
                     <label>
-                        <span class="fl">Vai trò</span>
-                        <select name="role">
-                            <option ${pre.role == 'Ứng viên' ? 'selected' : ''}>Ứng viên</option>
-                            <option ${pre.role == 'Nhà tuyển dụng' ? 'selected' : ''}>Nhà tuyển dụng</option>
-                        </select>
+                        <span class="fl">Email ${providerName}</span>
+                        <input name="email" type="email" placeholder="${p === 'google' ? 'VD: tenban@gmail.com' : 'VD: tenban@gmail.com'}" required autocomplete="email">
                     </label>
-
                     <label>
-                        <span class="fl">Họ và tên</span>
-                        <input name="name" type="text" value="${esc(pre.name || '')}" placeholder="Nhập họ và tên">
+                        <span class="fl">Tên hiển thị</span>
+                        <input name="name" type="text" placeholder="Nhập họ và tên (tự nhận diện nếu đã có)">
                     </label>
-
-                    <label>
-                        <span class="fl">Email ${name}</span>
-                        <input name="email" type="email" value="${esc(pre.email || '')}" placeholder="Nhập email tài khoản ${name}" required>
-                    </label>
-
-                    <label>
-                        <span class="fl">Mật khẩu ${name}</span>
-                        <input name="pw" type="password" placeholder="Nhập mật khẩu tài khoản ${name}" required>
-                    </label>
-
-                    <label>
-                        <span class="fl">Mã xác nhận gửi đến ${name}</span>
-                        <div class="otp-row">
-                            <input name="code" type="text" inputmode="numeric" maxlength="6" placeholder="Nhập mã 6 số" required>
-                            <button type="button" class="b2 otp-btn" id="otpBtn" onclick="sendSocialCode('${p}')">Gửi mã</button>
-                        </div>
-                        <div class="otp-hint" id="otpHint" hidden></div>
-                    </label>
-
-                    ${linkableUsers.length ? `
+                    ${mode !== 'link' ? `
                         <label>
-                            <span class="fl">Liên kết với tài khoản có sẵn / đã đăng nhập (tùy chọn)</span>
-                            <select name="linkUid" data-provider="${p}" onchange="applyLinkTarget(this)">
-                                <option value="">— Không liên kết (tự nhận diện theo Email) —</option>
-                                ${linkableUsers.map(u => `
-                                    <option value="${u.id}" ${pre.linkUid == u.id ? 'selected' : ''}>
-                                        ${esc(u.name)} (${esc(u.email)})${u.links?.[p] ? ' · Đã liên kết ' + esc(u.links[p]) : ''}
-                                    </option>
-                                `).join('')}
+                            <span class="fl">Vai trò trên JobWeb (nếu là tài khoản mới)</span>
+                            <select name="role">
+                                <option value="seeker" ${role === 'seeker' ? 'selected' : ''}>Ứng viên</option>
+                                <option value="employer" ${role === 'employer' ? 'selected' : ''}>Nhà tuyển dụng</option>
                             </select>
                         </label>
                     ` : ''}
-
-                    <button type="submit" class="b auth-submit">Xác nhận</button>
+                    <p class="oauth-no-pw-note">Tài khoản sẽ được lưu trên thiết bị và liên kết trực tiếp với JobWeb mà không cần nhập mật khẩu ${providerName}.</p>
+                    <div class="oauth-other-act">
+                        <button type="button" class="oauth-btn-ghost" onclick="backToSocialList()">Quay lại</button>
+                        <button type="submit" class="oauth-btn-primary">Tiếp tục</button>
+                    </div>
                 </form>
-
-                <p class="auth-switch">
-                    ${isFromReg
-                        ? `Bạn đã có tài khoản? <button type="button" class="auth-link" onclick="login()">Đăng nhập ngay</button>`
-                        : `Bạn chưa có tài khoản? <button type="button" class="auth-link" onclick="reg('choose')">Đăng ký ngay</button>`}
-                </p>
             </div>
-        </section>
+            <div class="oauth-foot">
+                <span>Tiếng Việt ▾</span>
+                <div class="oauth-foot-links">
+                    <button type="button" onclick="showOauthInfo('help')">Trợ giúp</button>
+                    <button type="button" onclick="showOauthInfo('privacy')">Quyền riêng tư</button>
+                    <button type="button" onclick="showOauthInfo('terms')">Điều khoản</button>
+                </div>
+            </div>
+        `;
+        setTimeout(() => $('#oauthOtherForm input[name=email]')?.focus(), 30);
+        return;
+    }
+
+    win.innerHTML = `
+        <div class="oauth-bar">
+            <span class="oauth-bar-title">
+                ${SOCIAL_ICON[p]}
+                <span>Đăng nhập bằng ${providerName}</span>
+            </span>
+            <button type="button" class="oauth-close" onclick="closeM()" aria-label="Đóng">✕</button>
+        </div>
+
+        <div class="oauth-body">
+            <div class="oauth-brand">
+                <span class="oauth-logo-mark">${LOGO_MINI_ICON}</span>
+                <span>JobWeb</span>
+            </div>
+
+            <h3 class="oauth-title">Chọn tài khoản</h3>
+            <p class="oauth-sub">${subHtml}</p>
+
+            ${mode === 'register' ? `
+                <div class="oauth-role-bar" role="group" aria-label="Chọn vai trò đăng ký">
+                    <span class="oauth-role-lbl">Vai trò tài khoản mới:</span>
+                    <div class="oauth-role-pills">
+                        <button type="button" class="oauth-role-pill ${role === 'seeker' ? 'on' : ''}" onclick="setOauthRole('seeker')">Ứng viên</button>
+                        <button type="button" class="oauth-role-pill ${role === 'employer' ? 'on' : ''}" onclick="setOauthRole('employer')">Nhà tuyển dụng</button>
+                    </div>
+                </div>
+            ` : ''}
+
+            <div class="oauth-list">
+                ${accounts.map((acc, idx) => {
+                    const roleText = acc.role === 'employer' ? 'Nhà tuyển dụng' : 'Ứng viên';
+                    const badge = acc.isLinked
+                        ? `<span class="oauth-badge linked">Đã liên kết · ${roleText}</span>`
+                        : `<span class="oauth-badge">Đã lưu trên máy</span>`;
+                    const emEnc = encodeURIComponent(acc.email);
+                    return `
+                        <div class="oauth-row">
+                            <button type="button" class="oauth-item" onclick="pickSocialAccount(${idx})">
+                                ${oauthAvatarHtml(acc, 36)}
+                                <span class="oauth-item-info">
+                                    <span class="oauth-item-top">
+                                        <b>${esc(acc.name)}</b>
+                                        ${badge}
+                                    </span>
+                                    <span class="oauth-item-em">${esc(acc.email)}</span>
+                                </span>
+                            </button>
+                            <button type="button" class="oauth-rm" title="Gỡ khỏi danh sách đã lưu trên máy" onclick="removeSavedDeviceAccount('${p}','${emEnc}',event)">✕</button>
+                        </div>
+                    `;
+                }).join('') || `
+                    <div class="oauth-empty">Chưa phát hiện tài khoản ${providerName} nào lưu sẵn trên thiết bị.</div>
+                `}
+
+                <button type="button" class="oauth-item oauth-other" onclick="showSocialOtherView()">
+                    <span class="oauth-other-ic">${USER_CIRCLE_ICON}</span>
+                    <span class="oauth-other-tx">Sử dụng một tài khoản khác</span>
+                </button>
+            </div>
+
+            <p class="oauth-legal">
+                Trước khi sử dụng JobWeb, bạn có thể xem
+                <button type="button" class="oauth-legal-link" onclick="showOauthInfo('privacy')">Chính sách quyền riêng tư</button>
+                và
+                <button type="button" class="oauth-legal-link" onclick="showOauthInfo('terms')">Điều khoản dịch vụ</button>
+                của ứng dụng này.
+            </p>
+        </div>
+
+        <div class="oauth-foot">
+            <span>Tiếng Việt ▾</span>
+            <div class="oauth-foot-links">
+                <button type="button" onclick="showOauthInfo('help')">Trợ giúp</button>
+                <button type="button" onclick="showOauthInfo('privacy')">Quyền riêng tư</button>
+                <button type="button" onclick="showOauthInfo('terms')">Điều khoản</button>
+            </div>
+        </div>
     `;
+}
+
+function showSocialOtherView() {
+    if (!S.oauth) return;
+    S.oauth.view = 'other';
+    renderSocialChooser();
+}
+
+function backToSocialList() {
+    if (!S.oauth) return;
+    S.oauth.view = 'list';
+    renderSocialChooser();
+}
+
+function removeSavedDeviceAccount(p, encEmail, ev) {
+    if (ev) ev.stopPropagation();
+    const provider = p === 'facebook' ? 'facebook' : 'google';
+    const email = decodeURIComponent(encEmail);
+    const emLow = email.toLowerCase();
+    const store = readDeviceStore();
+
+    store[provider] = store[provider].filter(x => (x.email || '').toLowerCase() !== emLow);
+    store.removed = store.removed || { google: [], facebook: [] };
+    if (!store.removed[provider].includes(emLow)) {
+        store.removed[provider].push(emLow);
+    }
+    writeDeviceStore(store);
+
+    renderSocialChooser();
+    toast('Đã gỡ ' + email + ' khỏi danh sách lưu trên máy');
+}
+
+function pickSocialAccount(idx) {
+    if (!S.oauth) return;
+    const acc = S.oauth.accounts[idx];
+    if (!acc) return;
+
+    const { p, mode, role, token } = S.oauth;
+    const providerName = p === 'google' ? 'Google' : 'Facebook';
+    const win = $('#oauthWin');
+
+    if (win) {
+        const body = win.querySelector('.oauth-body');
+        if (body) {
+            body.className = 'oauth-body oauth-scan';
+            body.innerHTML = `
+                <div class="oauth-brand">
+                    <span class="oauth-logo-mark">${LOGO_MINI_ICON}</span>
+                    <span>JobWeb</span>
+                </div>
+                <div class="oauth-connecting-user">
+                    ${oauthAvatarHtml(acc, 44)}
+                    <div>
+                        <b>${esc(acc.name)}</b>
+                        <span>${esc(acc.email)}</span>
+                    </div>
+                </div>
+                <div class="oauth-spinner"></div>
+                <p class="oauth-scan-text">Đang liên kết tài khoản ${providerName} với JobWeb...</p>
+            `;
+        }
+    }
+
+    clearTimeout(window._oauthScanTm);
+    window._oauthScanTm = setTimeout(() => {
+        if (!S.oauth || S.oauth.token !== token || $('#M').hidden) return;
+        completeSocialAccount(p, acc, mode, role);
+    }, 220);
+}
+
+function submitSocialOther(e) {
+    e.preventDefault();
+    if (!S.oauth) return;
+
+    const { p, mode } = S.oauth;
+    const providerName = p === 'google' ? 'Google' : 'Facebook';
+    const v = Object.fromEntries(new FormData(e.target));
+    const email = (v.email || '').trim();
+    const rawName = (v.name || '').trim();
+    const chosenRole = v.role === 'employer' ? 'employer' : (S.oauth.role || 'seeker');
+
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+        return alertCenter({
+            t: 'Email không hợp lệ',
+            m: `Vui lòng nhập đúng định dạng email tài khoản ${providerName}.`,
+            ok: 'Kiểm tra lại',
+            danger: 1,
+            onClose: () => $('#oauthOtherForm input[name=email]')?.focus()
+        });
+    }
+
+    const existing = findLinkedJobWebUser(p, { email });
+    const acc = {
+        email,
+        name: rawName || (existing ? (existing.company?.name || existing.name) : email.split('@')[0]),
+        uid: existing ? existing.id : 0,
+        role: existing ? existing.role : chosenRole,
+        avatar: existing ? (existing.avatar || existing.company?.logo || '') : '',
+        color: pickAvColor(email)
+    };
+
+    saveDeviceAccount(p, acc);
+    completeSocialAccount(p, acc, mode, chosenRole);
+}
+
+function completeSocialAccount(p, acc, mode = 'login', chosenRole = 'seeker') {
+    const provider = p === 'facebook' ? 'facebook' : 'google';
+    const providerName = provider === 'google' ? 'Google' : 'Facebook';
+    const providerLabel = provider === 'google' ? 'Google (Gmail)' : 'Facebook';
+    const email = String(acc?.email || '').trim();
+    const emLow = email.toLowerCase();
+
+    if (!email) return;
+
+    // Trường hợp đang đăng nhập sẵn: liên kết tài khoản Google / Facebook vào tài khoản hiện tại
+    if (mode === 'link' && S.u) {
+        const usedByOther = D.users.find(x =>
+            x.id != S.u.id && (
+                (x.links?.[provider] || '').toLowerCase() === emLow
+                || (x.email || '').toLowerCase() === emLow
+            )
+        );
+        if (usedByOther) {
+            renderSocialChooser();
+            return alertCenter({
+                t: `${providerLabel} đã thuộc tài khoản khác`,
+                m: `Tài khoản ${providerLabel} (${email}) hiện đã được liên kết với một tài khoản khác trên JobWeb.`,
+                ok: 'Chọn tài khoản khác',
+                danger: 1
+            });
+        }
+
+        S.u.links = S.u.links || {};
+        S.u.links[provider] = email;
+        save();
+
+        saveDeviceAccount(provider, {
+            name: S.u.company?.name || S.u.name,
+            email,
+            uid: S.u.id,
+            role: S.u.role,
+            avatar: S.u.avatar || S.u.company?.logo || ''
+        });
+
+        S.oauth = null;
+        closeM();
+        render();
+        toast(`Đã liên kết ${providerLabel} (${email}) với tài khoản của bạn`);
+        return;
+    }
+
+    // Trường hợp Đăng nhập / Đăng ký bằng tài khoản đã lưu trên máy
+    let u = findLinkedJobWebUser(provider, acc);
+
+    if (u?.locked) {
+        renderSocialChooser();
+        return alertCenter({
+            t: 'Tài khoản bị khóa',
+            m: 'Tài khoản của bạn đã bị tạm khóa. Vui lòng liên hệ quản trị viên.',
+            ok: 'Đã hiểu',
+            danger: 1
+        });
+    }
+
+    let createdNew = false;
+
+    if (!u) {
+        const finalRole = chosenRole === 'employer'
+            ? 'employer'
+            : (mode !== 'register' && acc.role === 'employer' ? 'employer' : 'seeker');
+        const isEmp = finalRole === 'employer';
+        const fullName = (acc.name || email.split('@')[0]).trim();
+
+        u = {
+            id: nid(),
+            name: fullName,
+            email,
+            pw: hp('OAuth@' + Date.now() + Math.random()),
+            via: provider,
+            links: { [provider]: email },
+            date: today(),
+            role: isEmp ? 'employer' : 'seeker'
+        };
+
+        if (isEmp) {
+            u.company = { name: fullName, addr: '', desc: '', site: '' };
+        }
+
+        D.users.push(u);
+        save();
+        createdNew = true;
+    } else {
+        u.links = u.links || {};
+        u.links[provider] = email;
+        save();
+    }
+
+    saveDeviceAccount(provider, {
+        name: u.company?.name || u.name,
+        email,
+        uid: u.id,
+        role: u.role,
+        avatar: u.avatar || u.company?.logo || '',
+        color: acc.color
+    });
+
+    S.oauth = null;
+    S.u = u;
+    rememberLoggedUser(u.id);
+
+    try {
+        localStorage.setItem(K + 'u', u.id);
+    } catch (e) {}
+
+    S.tab = u.role == 'seeker' ? 'home' : u.role == 'employer' ? 'myjobs' : 'users';
+    closeM();
+    render();
+
+    if (createdNew) {
+        toast(`Đã đăng ký & liên kết bằng ${providerName} (${email}) thành công`);
+    } else if (mode === 'register') {
+        toast(`Đã liên kết tài khoản có sẵn (${email}) qua ${providerName}`);
+    } else {
+        toast(`Đăng nhập bằng ${providerName} (${email}) thành công`);
+    }
+}
+
+function showOauthInfo(kind) {
+    const map = {
+        privacy: {
+            t: 'Chính sách quyền riêng tư',
+            m: 'JobWeb chỉ sử dụng tên hiển thị, địa chỉ email và ảnh đại diện từ tài khoản Google/Facebook đã lưu trên thiết bị để xác thực và liên kết hồ sơ của bạn.'
+        },
+        terms: {
+            t: 'Điều khoản dịch vụ',
+            m: 'Khi tiếp tục, bạn đồng ý sử dụng tài khoản đã chọn để đăng nhập và quản lý hồ sơ ứng tuyển hoặc tin tuyển dụng trên hệ thống JobWeb.'
+        },
+        help: {
+            t: 'Trợ giúp đăng nhập nhanh',
+            m: 'Chọn trực tiếp một tài khoản đã lưu trên thiết bị để đăng nhập/đăng ký ngay, hoặc chọn "Sử dụng một tài khoản khác" để thêm nhanh tài khoản mới.'
+        }
+    };
+    const info = map[kind] || map.help;
+    alertCenter({ t: info.t, m: info.m, ok: 'Đã hiểu' });
 }
 
 /* ========================================
@@ -730,8 +1322,6 @@ function authMount() {
         mountRegisterForm();
     } else if (S.tab === 'login') {
         mountLoginForm();
-    } else if (S.tab === 'social') {
-        mountSocialForm();
     }
 }
 
@@ -858,6 +1448,15 @@ function mountRegisterForm() {
         clearFailure(lockKey);
         D.users.push(n);
 
+        if (/@gmail\.com$/i.test(email)) {
+            saveDeviceAccount('google', {
+                name: fullName,
+                email,
+                uid: n.id,
+                role: n.role
+            });
+        }
+
         save();
         toast('Đăng ký thành công, vui lòng đăng nhập');
         login(email);
@@ -967,205 +1566,6 @@ function mountLoginForm() {
     };
 }
 
-function mountSocialForm() {
-    const formEl = $('#f');
-    if (!formEl) return;
-
-    const p = S.socialProvider === 'facebook' ? 'facebook' : 'google';
-    const name = p == 'google' ? 'Google' : 'Facebook';
-    const providerLabel = p == 'google' ? 'Gmail / Google' : 'Facebook';
-
-    roleLabel();
-    mountPwRules('#f input[name=pw]');
-
-    const refreshLock = mountLockTimer(() => `social:${p}:` + (($('#f input[name=email]')?.value || '').trim() || '_default'));
-    $('#f input[name=email]')?.addEventListener('input', refreshLock);
-
-    formEl.onsubmit = e => {
-        e.preventDefault();
-        const v = Object.fromEntries(new FormData(e.target));
-        const email = (v.email || '').trim();
-        const code = (v.code || '').trim();
-        const fullName = (v.name || '').trim();
-        const linkUid = +(v.linkUid || 0);
-        const lockKey = `social:${p}:` + (email || '_default');
-        const remLock = getLockRemaining(lockKey);
-
-        if (remLock > 0) {
-            return alertCenter({
-                t: 'Tạm khóa đăng nhập',
-                m: `Bạn đã nhập sai mật khẩu quá ${MAX_ATTEMPTS} lần. Vui lòng thử lại sau ${fmtSec(remLock)} (${remLock} giây).`,
-                ok: 'Đã hiểu',
-                danger: 1
-            });
-        }
-
-        if (!/^\S+@\S+\.\S+$/.test(email)) {
-            return alertCenter({
-                t: 'Email không hợp lệ',
-                m: `Vui lòng nhập đúng định dạng Email ${name}.`,
-                ok: 'Kiểm tra lại',
-                danger: 1,
-                onClose: () => $('#f input[name=email]')?.focus()
-            });
-        }
-
-        const targetLinked = linkUid ? D.users.find(x => x.id == linkUid) : null;
-        let u = targetLinked || D.users.find(x => x.email == email || x.links?.[p] == email);
-
-        const focusPw = () => {
-            const pw = $('#f input[name=pw]');
-            if (pw) {
-                pw.value = '';
-                pw.dispatchEvent(new Event('input'));
-                pw.focus();
-            }
-        };
-
-        if (u?.locked) {
-            return alertCenter({
-                t: 'Tài khoản bị khóa',
-                m: 'Tài khoản của bạn đã bị tạm khóa. Vui lòng liên hệ quản trị viên.',
-                ok: 'Đã hiểu',
-                danger: 1
-            });
-        }
-
-        const pwCheck = validatePassword(v.pw);
-
-        if (u) {
-            if (u.pw != hp(v.pw)) {
-                const st = recordFailure(lockKey);
-                refreshLock();
-                return alertCenter({
-                    t: 'Sai mật khẩu',
-                    m: st.locked
-                        ? `Bạn đã nhập sai mật khẩu quá ${MAX_ATTEMPTS} lần. Vui lòng thử lại sau ${fmtSec(st.remSec)} (${st.remSec} giây).`
-                        : !pwCheck.ok
-                        ? `Mật khẩu ${name} không chính xác và chưa đạt yêu cầu (tối thiểu 8 ký tự, gồm chữ thường, chữ in hoa, số và ký tự đặc biệt). Vui lòng nhập lại (còn ${st.remTry} lần thử).`
-                        : `Mật khẩu ${name} không chính xác. Vui lòng nhập lại (còn ${st.remTry} lần thử trước khi chờ ${LOCK_SECONDS} giây).`,
-                    ok: 'Nhập lại',
-                    danger: 1,
-                    onClose: focusPw
-                });
-            }
-        } else if (!pwCheck.ok) {
-            const st = recordFailure(lockKey);
-            refreshLock();
-            return alertCenter({
-                t: 'Mật khẩu chưa đạt yêu cầu',
-                m: st.locked
-                    ? `${pwCheck.msg} Bạn đã nhập sai quá ${MAX_ATTEMPTS} lần, vui lòng thử lại sau ${fmtSec(st.remSec)} (${st.remSec} giây).`
-                    : `${pwCheck.msg} (Còn ${st.remTry} lần thử trước khi chờ ${LOCK_SECONDS} giây).`,
-                ok: 'Nhập lại',
-                danger: 1,
-                onClose: focusPw
-            });
-        }
-
-        if (!S.socialOtp || S.socialOtp.p !== p || S.socialOtp.email !== email) {
-            return alertCenter({
-                t: 'Chưa có mã xác nhận',
-                m: `Vui lòng nhấn nút "Gửi mã" để nhận mã xác nhận gửi đến ${name} (${email}).`,
-                ok: 'Đã hiểu',
-                danger: 1,
-                onClose: () => $('#otpBtn')?.focus()
-            });
-        }
-
-        if (Date.now() > S.socialOtp.exp) {
-            return alertCenter({
-                t: 'Mã xác nhận đã hết hạn',
-                m: `Mã xác nhận gửi đến ${name} đã hết hạn. Vui lòng nhấn "Gửi lại mã".`,
-                ok: 'Gửi lại',
-                danger: 1,
-                onClose: () => $('#otpBtn')?.focus()
-            });
-        }
-
-        if (code !== S.socialOtp.code) {
-            return alertCenter({
-                t: 'Sai mã xác nhận',
-                m: `Mã xác nhận gửi đến ${name} không chính xác. Vui lòng kiểm tra và nhập lại.`,
-                ok: 'Nhập lại',
-                danger: 1,
-                onClose: () => {
-                    const inp = $('#f input[name=code]');
-                    if (inp) {
-                        inp.select();
-                        inp.focus();
-                    }
-                }
-            });
-        }
-
-        if (!u && !fullName) {
-            const labelName = v.role == 'Nhà tuyển dụng' ? 'tên nhà tuyển dụng' : 'họ và tên';
-            return alertCenter({
-                t: 'Thiếu thông tin',
-                m: `Vui lòng nhập ${labelName} để tạo tài khoản mới.`,
-                ok: 'Bổ sung',
-                danger: 1,
-                onClose: () => $('#f input[name=name]')?.focus()
-            });
-        }
-
-        const otherOwner = D.users.find(x => x.id != u?.id && x.links?.[p] == email);
-        if (otherOwner) {
-            return alertCenter({
-                t: `${providerLabel} đã được liên kết`,
-                m: `Tài khoản ${providerLabel} (${email}) hiện đã được liên kết với một tài khoản khác.`,
-                ok: 'Đã hiểu',
-                danger: 1
-            });
-        }
-
-        if (!u) {
-            const emp = v.role == 'Nhà tuyển dụng';
-
-            u = {
-                id: nid(),
-                name: fullName,
-                email,
-                pw: hp(v.pw),
-                via: p,
-                links: { [p]: email },
-                date: today(),
-                role: emp ? 'employer' : 'seeker'
-            };
-
-            if (emp) u.company = { name: fullName, addr: '', desc: '', site: '' };
-
-            D.users.push(u);
-            save();
-        } else {
-            u.links = u.links || {};
-            u.links[p] = email;
-            save();
-        }
-
-        clearFailure(lockKey);
-        S.socialOtp = null;
-        S.socialPrefill = null;
-        S.u = u;
-        rememberLoggedUser(u.id);
-
-        try { localStorage.setItem(K + 'u', u.id); } catch (e) {}
-
-        S.tab = u.role == 'seeker' ? 'home' : u.role == 'employer' ? 'myjobs' : 'users';
-        render();
-        toast('Đăng nhập qua ' + name + ' thành công');
-
-        promptSavePassword({
-            provider: p,
-            email,
-            pw: v.pw,
-            role: u.role == 'employer' ? 'Nhà tuyển dụng' : 'Ứng viên',
-            name: u.company?.name || u.name
-        });
-    };
-}
-
 function logout() {
     ask({
         t: 'Đăng xuất tài khoản',
@@ -1191,7 +1591,7 @@ function confirmLogout() {
 }
 
 /* ========================================
-   9. HỖ TRỢ MÃ XÁC NHẬN & LIÊN KẾT TÀI KHOẢN
+   9. HỖ TRỢ LIÊN KẾT TÀI KHOẢN GOOGLE & FACEBOOK
 ======================================== */
 const socialHtml = t => `
     <div class="auth-sep"><span>Hoặc ${t.toLowerCase()} với</span></div>
@@ -1207,68 +1607,6 @@ const socialHtml = t => `
     </div>
 `;
 
-function sendSocialCode(p) {
-    const name = p == 'google' ? 'Google' : 'Facebook';
-    const emailInp = $('#f input[name=email]');
-    const email = (emailInp?.value || '').trim();
-
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
-        return alertCenter({
-            t: 'Chưa nhập Email ' + name,
-            m: `Vui lòng nhập đúng địa chỉ Email ${name} trước khi yêu cầu gửi mã xác nhận.`,
-            ok: 'Đã hiểu',
-            danger: 1,
-            onClose: () => emailInp?.focus()
-        });
-    }
-
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
-    S.socialOtp = {
-        p,
-        email,
-        code: otp,
-        exp: Date.now() + 5 * 60 * 1000
-    };
-
-    const hint = $('#otpHint');
-    if (hint) {
-        hint.innerHTML = `Đã gửi mã xác nhận đến <b>${name}</b> (${esc(email)}). Mã xác nhận: <b class="otp-inline">${otp}</b>`;
-        hint.hidden = 0;
-    }
-
-    const btn = $('#otpBtn');
-    if (btn) btn.textContent = 'Gửi lại mã';
-
-    alertCenter({
-        t: `Đã gửi mã xác nhận đến ${name}`,
-        m: `Mã xác nhận 6 chữ số đã được gửi tới tài khoản ${name} (${email}). Vui lòng nhập mã này để xác thực.`,
-        html: `<div class="otp-code-pill"><span>Mã xác nhận từ ${name}</span><b>${otp}</b></div>`,
-        ok: 'Nhập mã ngay',
-        onClose: () => $('#f input[name=code]')?.focus()
-    });
-}
-
-function applyLinkTarget(sel) {
-    const uid = +sel.value;
-    if (!uid) return;
-    const u = D.users.find(x => x.id == uid);
-    if (!u) return;
-
-    const roleSel = $('#f select[name=role]');
-    const nameInp = $('#f input[name=name]');
-    const emailInp = $('#f input[name=email]');
-
-    if (roleSel && u.role != 'admin') {
-        roleSel.value = u.role == 'employer' ? 'Nhà tuyển dụng' : 'Ứng viên';
-        roleSel.dispatchEvent(new Event('change'));
-    }
-    if (nameInp) nameInp.value = u.company?.name || u.name || '';
-    if (emailInp && !emailInp.value.trim()) {
-        emailInp.value = u.links?.[sel.dataset.provider] || u.email || '';
-        emailInp.dispatchEvent(new Event('input'));
-    }
-}
-
 function socialLinksHtml(u) {
     if (!u) return '';
     const links = u.links || {};
@@ -1280,7 +1618,7 @@ function socialLinksHtml(u) {
     return `
         <div class="link-box">
             <h4 class="sh">Liên kết tài khoản Gmail & Facebook</h4>
-            <p class="m" style="margin:0 0 12px">Liên kết tài khoản đang đăng nhập (<b>${esc(u.email)}</b>) với Google (Gmail) và Facebook để đăng nhập nhanh.</p>
+            <p class="m" style="margin:0 0 12px">Liên kết tài khoản đang đăng nhập (<b>${esc(u.email)}</b>) với Google (Gmail) và Facebook đã lưu trên máy để đăng nhập nhanh.</p>
             <div class="link-list">
                 ${rows.map(r => `
                     <div class="link-row">
@@ -1309,180 +1647,25 @@ function socialLinksHtml(u) {
 }
 
 function linkSocial(p) {
-    if (!S.u) return social(p);
-
-    const name = p == 'google' ? 'Google' : 'Facebook';
-    const providerLabel = p == 'google' ? 'Gmail / Google' : 'Facebook';
-    const u = S.u;
-    const isEmp = u.role == 'employer';
-    S.socialOtp = null;
-
-    modal(`
-        <form id="f">
-            <div class="md-hd">
-                <h3 class="social-hd">${SOCIAL_ICON[p] || ''}<span>Liên kết ${providerLabel}</span></h3>
-                <button type="button" class="md-x" onclick="closeM()" aria-label="Đóng">✕</button>
-            </div>
-
-            <div class="link-current">
-                Đang liên kết với tài khoản: <b>${esc(u.company?.name || u.name)}</b> (${esc(u.email)})
-            </div>
-
-            <label>
-                <span class="fl">Vai trò</span>
-                <input type="text" value="${isEmp ? 'Nhà tuyển dụng' : 'Ứng viên'}" disabled>
-            </label>
-
-            <label>
-                <span class="fl">${isEmp ? 'Tên nhà tuyển dụng' : 'Họ và tên'}</span>
-                <input type="text" value="${esc(u.company?.name || u.name)}" disabled>
-            </label>
-
-            <label>
-                <span class="fl">Email ${name} cần liên kết</span>
-                <input name="email" type="email" value="${esc(u.links?.[p] || '')}" placeholder="Nhập email tài khoản ${name}" required>
-            </label>
-
-            <label>
-                <span class="fl">Mật khẩu xác nhận</span>
-                <input name="pw" type="password" placeholder="Nhập mật khẩu tài khoản hiện tại" required>
-            </label>
-
-            <label>
-                <span class="fl">Mã xác nhận gửi đến ${name}</span>
-                <div class="otp-row">
-                    <input name="code" type="text" inputmode="numeric" maxlength="6" placeholder="Nhập mã 6 số" required>
-                    <button type="button" class="b2 otp-btn" id="otpBtn" onclick="sendSocialCode('${p}')">Gửi mã</button>
-                </div>
-                <div class="otp-hint" id="otpHint" hidden></div>
-            </label>
-
-            <div class="row md-ft">
-                <button type="button" class="b2" onclick="closeM()">Hủy</button>
-                <button type="submit" class="b">Xác nhận liên kết</button>
-            </div>
-        </form>
-    `);
-
-    const refreshLock = mountLockTimer(() => `link:${p}:` + u.email);
-
-    $('#f').onsubmit = e => {
-        e.preventDefault();
-        const v = Object.fromEntries(new FormData(e.target));
-        const email = (v.email || '').trim();
-        const code = (v.code || '').trim();
-        const lockKey = `link:${p}:` + u.email;
-        const remLock = getLockRemaining(lockKey);
-
-        if (remLock > 0) {
-            return alertCenter({
-                t: 'Tạm khóa xác thực',
-                m: `Bạn đã nhập sai mật khẩu quá ${MAX_ATTEMPTS} lần. Vui lòng thử lại sau ${fmtSec(remLock)} (${remLock} giây).`,
-                ok: 'Đã hiểu',
-                danger: 1
-            });
-        }
-
-        if (!/^\S+@\S+\.\S+$/.test(email)) {
-            return alertCenter({
-                t: 'Email không hợp lệ',
-                m: `Vui lòng nhập đúng định dạng Email ${name}.`,
-                ok: 'Nhập lại',
-                danger: 1,
-                onClose: () => $('#f input[name=email]')?.focus()
-            });
-        }
-
-        if (u.pw != hp(v.pw)) {
-            const st = recordFailure(lockKey);
-            refreshLock();
-            return alertCenter({
-                t: 'Sai mật khẩu',
-                m: st.locked
-                    ? `Bạn đã nhập sai mật khẩu quá ${MAX_ATTEMPTS} lần. Vui lòng thử lại sau ${fmtSec(st.remSec)} (${st.remSec} giây).`
-                    : `Mật khẩu tài khoản không chính xác. Vui lòng nhập lại (còn ${st.remTry} lần thử trước khi chờ ${LOCK_SECONDS} giây).`,
-                ok: 'Nhập lại',
-                danger: 1,
-                onClose: () => {
-                    const pw = $('#f input[name=pw]');
-                    if (pw) { pw.value = ''; pw.focus(); }
-                }
-            });
-        }
-
-        if (!S.socialOtp || S.socialOtp.p !== p || S.socialOtp.email !== email) {
-            return alertCenter({
-                t: 'Chưa có mã xác nhận',
-                m: `Vui lòng nhấn "Gửi mã" để nhận mã xác nhận gửi đến ${name} (${email}).`,
-                ok: 'Đã hiểu',
-                danger: 1,
-                onClose: () => $('#otpBtn')?.focus()
-            });
-        }
-
-        if (Date.now() > S.socialOtp.exp) {
-            return alertCenter({
-                t: 'Mã xác nhận đã hết hạn',
-                m: `Mã xác nhận gửi đến ${name} đã hết hạn. Vui lòng nhấn "Gửi lại mã".`,
-                ok: 'Gửi lại',
-                danger: 1,
-                onClose: () => $('#otpBtn')?.focus()
-            });
-        }
-
-        if (code !== S.socialOtp.code) {
-            return alertCenter({
-                t: 'Sai mã xác nhận',
-                m: `Mã xác nhận gửi đến ${name} không chính xác. Vui lòng kiểm tra và nhập lại.`,
-                ok: 'Nhập lại',
-                danger: 1,
-                onClose: () => {
-                    const inp = $('#f input[name=code]');
-                    if (inp) { inp.select(); inp.focus(); }
-                }
-            });
-        }
-
-        const usedByOther = D.users.find(x => x.id != u.id && (x.links?.[p] == email || x.email == email));
-        if (usedByOther) {
-            return alertCenter({
-                t: 'Email đã thuộc tài khoản khác',
-                m: `Email ${email} đã được sử dụng bởi tài khoản khác trong hệ thống.`,
-                ok: 'Đã hiểu',
-                danger: 1
-            });
-        }
-
-        clearFailure(lockKey);
-        S.socialOtp = null;
-        u.links = u.links || {};
-        u.links[p] = email;
-        save();
-        closeM();
-        render();
-        toast(`Đã liên kết ${providerLabel} (${email}) với tài khoản của bạn`);
-
-        promptSavePassword({
-            provider: p,
-            email,
-            pw: v.pw,
-            role: isEmp ? 'Nhà tuyển dụng' : 'Ứng viên',
-            name: u.company?.name || u.name
-        });
-    };
+    const provider = p === 'facebook' ? 'facebook' : 'google';
+    if (!S.u) return social(provider);
+    openSocialChooser(provider, 'link');
 }
 
 function unlinkSocial(p) {
     if (!S.u) return;
-    const name = p == 'google' ? 'Google (Gmail)' : 'Facebook';
+    const provider = p === 'facebook' ? 'facebook' : 'google';
+    const name = provider == 'google' ? 'Google (Gmail)' : 'Facebook';
     ask({
         t: `Hủy liên kết ${name}`,
         m: `Bạn có chắc chắn muốn hủy liên kết tài khoản ${name} khỏi tài khoản đang đăng nhập?`,
         ok: 'Hủy liên kết',
         danger: 1
     }, () => {
-        if (S.u.links) delete S.u.links[p];
-        if (S.u.via == p) delete S.u.via;
+        const oldEmail = S.u.links?.[provider] || (S.u.via == provider ? S.u.email : '');
+        if (S.u.links) delete S.u.links[provider];
+        if (S.u.via == provider) delete S.u.via;
+        clearDeviceAccountUid(provider, S.u.id, oldEmail);
         save();
         render();
         toast(`Đã hủy liên kết ${name}`);
