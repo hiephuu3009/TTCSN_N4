@@ -41,24 +41,29 @@ const V = {
             </div>
 
             ${[
-                ['loc', 'Tất cả địa điểm', LOC.filter(l => l != 'Khác')],
-                ['type', 'Hình thức làm việc', TYPE],
-                ['sal', 'Mức lương (triệu)', ['Dưới 10 triệu', '10 – 20 triệu', 'Trên 20 triệu']],
+                ['loc', 'Địa điểm', LOC.filter(l => l != 'Khác')],
+                ['type', 'Hình thức', TYPE],
+                ['sal', 'Mức lương', ['Dưới 10 triệu', '10 – 20 triệu', 'Trên 20 triệu']],
                 ['ind', 'Ngành nghề', IND.filter(l => l != 'Khác')],
                 ['exp', 'Kinh nghiệm', EXP]
             ].map(([k, ph, opts]) => `
-                <div class="bar-f">
+                <div class="bar-f" data-k="${k}">
                     <input
-                        list="dl-${k}"
+                        type="text"
                         placeholder="${ph}"
                         value="${esc(S[k])}"
-                        oninput="setF('${k}',this.value)"
-                        onfocus="this.select()"
+                        autocomplete="off"
+                        oninput="onComboInput('${k}', this)"
+                        onfocus="openCombo(this)"
+                        onclick="openCombo(this)"
                     >
-                    <button type="button" class="bar-clr" onclick="clrF('${k}',this)" aria-label="Xóa" title="Xóa">✕</button>
-                    <datalist id="dl-${k}">
-                        ${opts.map(o => `<option value="${esc(o)}">`).join('')}
-                    </datalist>
+                    <button type="button" class="bar-clr" onclick="clrF('${k}', this)" aria-label="Xóa" title="Xóa">✕</button>
+                    <button type="button" class="bar-chev-btn" onclick="toggleCombo(this)" tabindex="-1" aria-label="Mở danh sách ${ph}">
+                        <svg class="bar-chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div class="bar-dd" hidden>
+                        ${opts.map(o => `<button type="button" class="bar-opt" data-v="${esc(o)}" onmousedown="event.preventDefault(); pickCombo('${k}', this)">${esc(o)}</button>`).join('')}
+                    </div>
                 </div>
             `).join('')}
 

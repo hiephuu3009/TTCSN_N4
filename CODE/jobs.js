@@ -97,14 +97,93 @@ const setF = (k, v) => {
     list();
 };
 
+function closeCombos(exceptWrap) {
+    document.querySelectorAll('.bar-f.open').forEach(w => {
+        if (w !== exceptWrap) {
+            w.classList.remove('open');
+            const dd = w.querySelector('.bar-dd');
+            if (dd) dd.hidden = true;
+        }
+    });
+}
+
+function renderComboOpts(wrap, q = '') {
+    const dd = wrap?.querySelector('.bar-dd');
+    if (!dd) return;
+    const key = wrap.dataset.k;
+    const cur = (S[key] || '').trim().toLowerCase();
+    const filter = q.trim().toLowerCase();
+    let shown = 0;
+
+    dd.querySelectorAll('.bar-opt').forEach(btn => {
+        const val = (btn.dataset.v || '').toLowerCase();
+        const ok = !filter || val.includes(filter);
+        btn.hidden = !ok;
+        btn.classList.toggle('on', !!cur && val === cur);
+        if (ok) shown++;
+    });
+
+    dd.hidden = shown === 0;
+    wrap.classList.toggle('open', shown > 0);
+}
+
+function openCombo(inp) {
+    const wrap = inp?.closest('.bar-f');
+    if (!wrap) return;
+    closeCombos(wrap);
+    renderComboOpts(wrap, '');
+}
+
+function toggleCombo(btn) {
+    const wrap = btn?.closest('.bar-f');
+    if (!wrap) return;
+    const wasOpen = wrap.classList.contains('open');
+    closeCombos();
+    if (!wasOpen) {
+        const inp = wrap.querySelector('input');
+        inp?.focus();
+        renderComboOpts(wrap, '');
+    }
+}
+
+function onComboInput(k, inp) {
+    setF(k, inp.value);
+    const wrap = inp.closest('.bar-f');
+    if (wrap) {
+        closeCombos(wrap);
+        renderComboOpts(wrap, inp.value);
+    }
+}
+
+function pickCombo(k, btn) {
+    const wrap = btn.closest('.bar-f');
+    const val = btn.dataset.v || '';
+    const inp = wrap?.querySelector('input');
+    if (inp) inp.value = val;
+    setF(k, val);
+    closeCombos();
+}
+
+if (!window._comboBound) {
+    window._comboBound = true;
+    document.addEventListener('click', e => {
+        if (!e.target.closest('.bar-f')) closeCombos();
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closeCombos();
+    });
+}
+
 function clrF(k, btn) {
     S[k] = '';
-    const inp = btn.previousElementSibling;
+    const wrap = btn.closest('.bar-f');
+    const inp = wrap?.querySelector('input');
     if (inp) {
         inp.value = '';
         inp.focus();
     }
     list();
+    if (wrap) renderComboOpts(wrap, '');
 }
 
 function resetFilters() {
@@ -114,6 +193,7 @@ function resetFilters() {
 }
 
 function searchJobs() {
+    closeCombos();
     S.q = ($('#fq')?.value || '').trim();
     const r = list();
 
