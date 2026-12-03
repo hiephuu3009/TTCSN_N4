@@ -1,0 +1,11 @@
+com\jobweb\AuthIntegrationTest.class
+com\jobweb\ProfileStorageIntegrationTest.class
+com\jobweb\SavedAndApplyIntegrationTest.class
+com\jobweb\CvIntegrationTest.class
+com\jobweb\AdminGovernanceIntegrationTest.class
+com\jobweb\SecuritySweepIntegrationTest.class
+com\jobweb\EmployerJobLifecycleIntegrationTest.class
+com\jobweb\PublicJobSearchIntegrationTest.class
+com\jobweb\AtsTimelineAndNotificationE2ETest.class
+com\jobweb\AnalyticsAuditAndTrashIntegrationTest.class
+com\jobweb\Phase0FoundationTest.class

@@ -1,0 +1,96 @@
+================================================================================
+JOBWEB — YÊU CẦU MÔI TRƯỜNG & HƯỚNG DẪN SETUP CHẠY DỰ ÁN (PRODUCTION SINGLE-JAR)
+================================================================================
+
+1. PHẦN MỀM CẦN CÀI ĐẶT (PREREQUISITES)
+--------------------------------------------------------------------------------
+- Java JDK         : 21+ (khuyến nghị Eclipse Temurin / Oracle JDK 21)
+- Apache Maven     : 3.9+
+- Docker Desktop   : phiên bản mới nhất (hỗ trợ `docker compose`) để chạy MySQL 8.0
+- Node.js & npm    : 18+ hoặc 20 LTS (chỉ cần khi chỉnh sửa & build lại Frontend)
+- Cloudflare Tunnel: `cloudflared` (tùy chọn — chỉ cần nếu muốn public ra Internet)
+
+Kiểm tra nhanh môi trường trên PowerShell / Terminal:
+  java -version
+  mvn -version
+  docker --version
+  node -v
+  npm -v
+
+--------------------------------------------------------------------------------
+2. CÀI ĐẶT NHANH TRÊN WINDOWS (BẰNG WINGET — TÙY CHỌN)
+--------------------------------------------------------------------------------
+  winget install --id EclipseAdoptium.Temurin.21.JDK
+  winget install --id Apache.Maven
+  winget install --id Docker.DockerDesktop
+  winget install --id OpenJS.NodeJS.LTS
+  winget install --id Cloudflare.cloudflared
+
+(Sau khi cài xong, mở cửa sổ PowerShell mới để nhận biến môi trường PATH.)
+
+--------------------------------------------------------------------------------
+3. CÁCH CHẠY CHUẨN PRODUCTION (1 FILE .JAR DUY NHẤT — KHÔNG CẦN MỞ VITE)
+--------------------------------------------------------------------------------
+Frontend đã được build sẵn vào `backend/src/main/resources/static/`.
+Chỉ cần 2 bước để khởi chạy toàn bộ hệ thống (Frontend + Backend + MySQL):
+
+  Bước 1 — Khởi chạy MySQL 8.0 & Adminer:
+    docker compose up -d
+
+  Bước 2 — Build & chạy file JAR duy nhất:
+    cd backend
+    mvn -DskipTests clean package
+    java -jar target/jobweb-backend-0.1.0-SNAPSHOT.jar
+
+Truy cập ngay trên trình duyệt:
+  - Website JobWeb : http://localhost:8080
+  - Swagger UI     : http://localhost:8080/swagger-ui.html
+  - Health Check   : http://localhost:8080/api/v1/health
+  - Adminer (DB)   : http://localhost:8081
+      (System: MySQL | Server: mysql | User: jobweb_user | Pass: jobweb_password | DB: jobweb)
+
+--------------------------------------------------------------------------------
+4. CẬP NHẬT FRONTEND (KHI CÓ CHỈNH SỬA MÃ NGUỒN TRONG frontend/)
+--------------------------------------------------------------------------------
+  cd frontend
+  npm install
+  npm run build:backend
+
+Sau đó build lại & khởi động lại file JAR ở Bước 2 để nạp giao diện mới.
+
+(Chế độ lập trình có Hot Reload vẫn dùng như cũ: `cd frontend && npm run dev` -> http://localhost:5173)
+
+--------------------------------------------------------------------------------
+5. PUBLIC RA INTERNET BẰNG CLOUDFLARE TUNNEL (TÙY CHỌN)
+--------------------------------------------------------------------------------
+Khi Backend đang chạy ở cổng 8080, mở thêm 1 cửa sổ PowerShell và chạy:
+  cloudflared tunnel --url http://localhost:8080
+
+Copy link `https://...trycloudflare.com` hiển thị trên màn hình để gửi cho người khác.
+
+--------------------------------------------------------------------------------
+6. BIẾN MÔI TRƯỜNG TÙY CHỈNH (TÙY CHỌN KHI DEPLOY SERVER THẬT)
+--------------------------------------------------------------------------------
+  SERVER_PORT          = 8080
+  DB_HOST              = localhost
+  DB_PORT              = 3306
+  DB_NAME              = jobweb
+  DB_USER              = jobweb_user
+  DB_PASSWORD          = jobweb_password
+  JWT_SECRET           = <chuỗi ngẫu nhiên >= 32 ký tự>
+  JWT_COOKIE_SECURE    = false (đặt `true` khi chạy trên domain HTTPS cố định)
+  UPLOAD_DIR           = ./uploads
+  CORS_ALLOWED_ORIGINS = http://localhost:*,http://127.0.0.1:*,http://26.*:*,http://192.168.*:*,http://10.*:*,https://*.trycloudflare.com
+
+--------------------------------------------------------------------------------
+7. TÀI KHOẢN DEMO MẶC ĐỊNH (SEED V2 — MẬT KHẨU CHUNG: 123456)
+--------------------------------------------------------------------------------
+  - Quản trị viên (Admin)    : admin@demo.vn / 123456
+  - Nhà tuyển dụng (Employer): nt@demo.vn    / 123456
+  - Ứng viên (Seeker)        : uv@demo.vn    / 123456
+
+--------------------------------------------------------------------------------
+8. KIỂM THỬ TỰ ĐỘNG (VERIFICATION)
+--------------------------------------------------------------------------------
+  cd backend && mvn test        # 39/39 Integration & E2E Tests
+  cd frontend && npm run build  # Build Production Frontend
