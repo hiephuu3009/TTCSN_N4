@@ -431,4 +431,44 @@ class PublicJobSearchIntegrationTest {
                 .andExpect(jsonPath("$.data.newJobsLast7Days").value(3))
                 .andExpect(jsonPath("$.data.activeIndustries").value(2));
     }
+
+    @Test
+    void flexibleComboboxFiltersShouldMatchPartialLocationIndustryAndSalaryTextSafely() throws Exception {
+        // Partial location LIKE matching ("Hồ Chí Minh" matches "TP. Hồ Chí Minh")
+        mockMvc.perform(get("/api/v1/jobs").param("location", "Hồ Chí Minh"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.totalElements").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(javaBackend.getId()));
+
+        // Free-text industry filter ("Tài chính" matches "Tài chính - Ngân hàng")
+        mockMvc.perform(get("/api/v1/jobs").param("industry", "Tài chính"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.totalElements").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(accountant.getId()));
+
+        // Flexible salaryText: "20 - 35" matches seniorJava (30-45) & javaBackend (20-28)
+        mockMvc.perform(get("/api/v1/jobs").param("salaryText", "20 - 35"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.totalElements").value(2))
+                .andExpect(jsonPath("$.data[*].id", containsInAnyOrder(
+                        seniorJava.getId().intValue(), javaBackend.getId().intValue())));
+
+        // Flexible salaryText: "Trên 29" / "over 29" matches only seniorJava (30-45)
+        mockMvc.perform(get("/api/v1/jobs").param("salaryText", "Trên 29"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.totalElements").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(seniorJava.getId()));
+
+        mockMvc.perform(get("/api/v1/jobs").param("salaryText", "under 12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.totalElements").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(accountant.getId()));
+
+        // SQL Injection payload in industry & salaryText handled safely
+        mockMvc.perform(get("/api/v1/jobs")
+                        .param("industry", "' OR '1'='1")
+                        .param("salaryText", "1=1; DROP TABLE jobs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.totalElements").value(0));
+    }
 }

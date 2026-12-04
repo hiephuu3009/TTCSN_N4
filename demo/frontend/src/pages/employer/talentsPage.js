@@ -30,6 +30,7 @@ function renderTalentCard(item) {
   const skills = Array.isArray(item.content?.skills) ? item.content.skills.slice(0, 6) : [];
   const headline = item.content?.headline || item.title;
   const isUpload = item.cvType === 'UPLOAD';
+  const avatarUrl = safeAssetUrl(item.content?.avatarUrl) || safeAssetUrl(item.seekerAvatarUrl);
 
   return `
     <article class="card talent-card" data-talent-cv-id="${esc(item.cvId)}">
@@ -38,8 +39,8 @@ function renderTalentCard(item) {
           <div class="flex items-start gap-3" style="min-width: 0;">
             <span class="talent-avatar">
               ${
-                item.seekerAvatarUrl
-                  ? `<img src="${esc(item.seekerAvatarUrl)}" alt="${esc(item.seekerName)}" />`
+                avatarUrl
+                  ? `<img src="${esc(avatarUrl)}" alt="${esc(item.seekerName)}" />`
                   : esc(getInitials(item.seekerName))
               }
             </span>

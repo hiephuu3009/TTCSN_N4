@@ -1,49 +1,56 @@
 import { esc } from '../core/dom.js';
-import { icon } from '../core/icons.js';
+import { flagIcon, icon } from '../core/icons.js';
+import { getLocale, t, toggleLocale } from '../core/i18n.js';
 import { getAuthState, ROLES } from '../core/authStore.js';
+import { bindAccountMenu, renderAccountMenu } from '../components/accountMenu.js';
 import {
   closeNotificationDrawer,
   openNotificationDrawer,
   syncNotificationBadge,
 } from '../components/notificationDrawer.js';
+import { performSwitchAccount } from '../pages/auth/authModals.js';
 
-const EMPLOYER_MENU = [
-  {
-    section: 'Tuyển dụng',
-    items: [
-      { path: '/employer/jobs', label: 'Tin tuyển dụng', iconName: 'briefcase' },
-      { path: '/employer/candidates', label: 'Hồ sơ ứng viên', iconName: 'users' },
-      { path: '/employer/talents', label: 'Kho CV công khai', iconName: 'search' },
-    ],
-  },
-  {
-    section: 'Doanh nghiệp',
-    items: [
-      { path: '/employer/company', label: 'Hồ sơ công ty', iconName: 'building' },
-      { path: '/trash', label: 'Thùng rác (30 ngày)', iconName: 'trash' },
-    ],
-  },
-];
+function getEmployerMenu() {
+  return [
+    {
+      section: t('nav.employerSectionRecruitment'),
+      items: [
+        { path: '/employer/jobs', label: t('nav.employerJobs'), iconName: 'briefcase' },
+        { path: '/employer/candidates', label: t('nav.employerCandidates'), iconName: 'users' },
+        { path: '/employer/talents', label: t('nav.employerTalents'), iconName: 'search' },
+      ],
+    },
+    {
+      section: t('nav.employerSectionCompany'),
+      items: [
+        { path: '/employer/company', label: t('nav.employerCompany'), iconName: 'building' },
+        { path: '/trash', label: t('nav.trash30'), iconName: 'trash' },
+      ],
+    },
+  ];
+}
 
-const ADMIN_MENU = [
-  {
-    section: 'Tổng quan & Phân tích',
-    items: [
-      { path: '/admin/stats', label: 'Thống kê hệ thống', iconName: 'barChart' },
-      { path: '/admin/logs', label: 'Nhật ký Audit Log', iconName: 'activity' },
-    ],
-  },
-  {
-    section: 'Quản trị & Kiểm duyệt',
-    items: [
-      { path: '/admin/moderation', label: 'Kiểm duyệt tin', iconName: 'clipboardList' },
-      { path: '/admin/users', label: 'Người dùng', iconName: 'users' },
-      { path: '/admin/employers', label: 'Doanh nghiệp', iconName: 'building' },
-      { path: '/admin/categories', label: 'Danh mục động', iconName: 'layers' },
-      { path: '/trash', label: 'Thùng rác (30 ngày)', iconName: 'trash' },
-    ],
-  },
-];
+function getAdminMenu() {
+  return [
+    {
+      section: t('nav.adminSectionAnalytics'),
+      items: [
+        { path: '/admin/stats', label: t('nav.adminStats'), iconName: 'barChart' },
+        { path: '/admin/logs', label: t('nav.adminLogs'), iconName: 'activity' },
+      ],
+    },
+    {
+      section: t('nav.adminSectionGovernance'),
+      items: [
+        { path: '/admin/moderation', label: t('nav.adminModeration'), iconName: 'clipboardList' },
+        { path: '/admin/users', label: t('nav.adminUsers'), iconName: 'users' },
+        { path: '/admin/employers', label: t('nav.adminEmployers'), iconName: 'building' },
+        { path: '/admin/categories', label: t('nav.adminCategories'), iconName: 'layers' },
+        { path: '/trash', label: t('nav.trash30'), iconName: 'trash' },
+      ],
+    },
+  ];
+}
 
 /**
  * Render WorkspaceShell (Sidebar 240px + Topbar for Employer & Admin, smooth mobile Drawer at < 768px).
@@ -73,9 +80,9 @@ export function renderWorkspaceLayout(
   const { user, role } = getAuthState();
   const effectiveType =
     workspaceType || (role === ROLES.ADMIN ? ROLES.ADMIN : ROLES.EMPLOYER);
-  const menuGroups = effectiveType === ROLES.ADMIN ? ADMIN_MENU : EMPLOYER_MENU;
+  const menuGroups = effectiveType === ROLES.ADMIN ? getAdminMenu() : getEmployerMenu();
   const roleBadge =
-    effectiveType === ROLES.ADMIN ? 'Quản trị viên' : 'Nhà tuyển dụng';
+    effectiveType === ROLES.ADMIN ? t('roles.ADMIN') : t('roles.EMPLOYER');
   const displayName =
     user?.fullName ||
     user?.username ||
@@ -87,12 +94,13 @@ export function renderWorkspaceLayout(
     .map((p) => p[0])
     .join('')
     .toUpperCase();
+  const locale = getLocale();
 
   root.innerHTML = `
     <div class="workspace-shell">
       <div class="workspace-backdrop" data-ws-backdrop></div>
 
-      <aside class="workspace-sidebar" data-ws-sidebar aria-label="Điều hướng không gian làm việc">
+      <aside class="workspace-sidebar" data-ws-sidebar aria-label="${esc(t('nav.workspaceAria'))}">
         <div class="workspace-sidebar-header">
           <a href="#/" class="brand-link" data-nav-link="/">
             <span class="brand-mark">${icon('briefcase', 'icon-sm')}</span>
@@ -102,7 +110,7 @@ export function renderWorkspaceLayout(
             type="button"
             class="btn btn-ghost btn-icon workspace-sidebar-close"
             data-ws-close
-            aria-label="Đóng thanh điều hướng"
+            aria-label="${esc(t('nav.closeSidebar'))}"
           >
             ${icon('x')}
           </button>
@@ -139,14 +147,14 @@ export function renderWorkspaceLayout(
         <div class="workspace-sidebar-footer">
           <a href="#/" class="sidebar-nav-link" data-nav-link="/">
             ${icon('home', 'icon-sm')}
-            <span>Về cổng việc làm</span>
+            <span>${esc(t('nav.backToPortal'))}</span>
           </a>
           ${
             onOpenChangePassword
               ? `
             <button type="button" class="btn btn-ghost btn-sm w-full" data-ws-change-password>
               ${icon('key', 'icon-sm')}
-              <span>Đổi mật khẩu</span>
+              <span>${esc(t('nav.changePassword'))}</span>
             </button>
           `
               : ''
@@ -156,7 +164,7 @@ export function renderWorkspaceLayout(
               ? `
             <button type="button" class="btn btn-secondary btn-sm w-full" data-ws-logout>
               ${icon('logOut', 'icon-sm')}
-              <span>Đăng xuất</span>
+              <span>${esc(t('nav.logout'))}</span>
             </button>
           `
               : ''
@@ -171,7 +179,7 @@ export function renderWorkspaceLayout(
               type="button"
               class="btn btn-ghost btn-icon workspace-menu-btn"
               data-ws-open
-              aria-label="Mở thanh điều hướng"
+              aria-label="${esc(t('nav.openSidebar'))}"
               aria-expanded="false"
             >
               ${icon('menu')}
@@ -185,16 +193,23 @@ export function renderWorkspaceLayout(
               type="button"
               class="btn btn-ghost btn-icon notif-bell-btn"
               data-ws-action="notifications"
-              aria-label="Thông báo"
-              title="Thông báo"
+              aria-label="${esc(t('nav.notifications'))}"
+              title="${esc(t('nav.notifications'))}"
             >
               ${icon('bell')}
               <span class="notif-badge" data-notif-badge hidden></span>
             </button>
-            <div class="user-chip">
-              <span class="user-avatar">${esc(initials)}</span>
-              <span class="user-chip-name">${esc(displayName)}</span>
-            </div>
+            ${renderAccountMenu({ user, role: effectiveType, activePath })}
+            <button
+              type="button"
+              class="lang-switch-btn"
+              data-lang-toggle
+              aria-label="${esc(t('common.switchLanguage'))}"
+              title="${esc(t('common.switchLanguage'))}"
+            >
+              ${flagIcon(locale)}
+              <span>${esc(t('common.langCode'))}</span>
+            </button>
           </div>
         </header>
 
@@ -217,6 +232,12 @@ export function renderWorkspaceLayout(
   const onClick = (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
+
+    if (target.closest('[data-lang-toggle]')) {
+      setDrawerOpen(false);
+      toggleLocale();
+      return;
+    }
 
     if (target.closest('[data-ws-open]')) {
       setDrawerOpen(true);
@@ -266,11 +287,21 @@ export function renderWorkspaceLayout(
   root.addEventListener('click', onClick);
   document.addEventListener('keydown', onKeydown);
 
+  const unbindAccountMenu = bindAccountMenu(root, {
+    onNavigate,
+    onOpenNotifications: () => openNotificationDrawer({ onNavigate }),
+    onOpenChangePassword,
+    onSwitchAccount: () => performSwitchAccount(onNavigate),
+    onLogout,
+    onBeforeAction: () => setDrawerOpen(false),
+  });
+
   syncNotificationBadge();
 
   return {
     mainEl: root.querySelector('#workspace-main'),
     cleanup: () => {
+      unbindAccountMenu();
       closeNotificationDrawer();
       document.body.style.overflow = '';
       root.removeEventListener('click', onClick);

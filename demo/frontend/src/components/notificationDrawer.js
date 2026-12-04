@@ -2,6 +2,7 @@ import { apiClient } from '../core/apiClient.js';
 import { getAuthState } from '../core/authStore.js';
 import { delegate, esc, renderEmptyState, renderErrorState, renderSkeleton, setButtonLoading } from '../core/dom.js';
 import { icon } from '../core/icons.js';
+import { getLocale, t } from '../core/i18n.js';
 import { toast } from './toast.js';
 
 let latestUnreadCount = 0;
@@ -11,7 +12,7 @@ function formatNotifTime(value) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat('vi-VN', {
+  return new Intl.DateTimeFormat(getLocale() === 'en' ? 'en-US' : 'vi-VN', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -81,11 +82,11 @@ export function openNotificationDrawer({ onNavigate } = {}) {
   overlay.className = 'notif-drawer-backdrop';
   overlay.setAttribute('data-notif-overlay', 'true');
   overlay.innerHTML = `
-    <aside class="notif-drawer" role="dialog" aria-modal="true" aria-label="Hộp thông báo">
+    <aside class="notif-drawer" role="dialog" aria-modal="true" aria-label="${esc(t('notifications.drawerAria'))}">
       <div class="notif-drawer-header">
         <div class="flex items-center gap-2">
           ${icon('bell', 'icon-sm')}
-          <h3>Thông báo</h3>
+          <h3>${esc(t('notifications.title'))}</h3>
           <span class="badge badge-blue" data-notif-drawer-count hidden>0</span>
         </div>
         <div class="flex items-center gap-2">
@@ -95,13 +96,13 @@ export function openNotificationDrawer({ onNavigate } = {}) {
             data-notif-action="read-all"
             hidden
           >
-            Đánh dấu đã đọc tất cả
+            ${esc(t('notifications.markAllRead'))}
           </button>
           <button
             type="button"
             class="btn btn-ghost btn-icon"
             data-notif-action="close"
-            aria-label="Đóng hộp thông báo"
+            aria-label="${esc(t('notifications.closeAria'))}"
           >
             ${icon('x')}
           </button>

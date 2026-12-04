@@ -9,6 +9,8 @@ import {
   renderSkeleton,
 } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
+import { t, tCategory } from '../../core/i18n.js';
+import { bindComboboxes, renderCombobox } from '../../components/combobox.js';
 import { toast } from '../../components/toast.js';
 import { bindTablePagination, renderPagination } from '../../components/table.js';
 import { renderPortalLayout } from '../../layouts/portalLayout.js';
@@ -30,10 +32,11 @@ function createInitialFilters() {
     keyword: '',
     location: '',
     industryId: '',
+    industry: '',
     workType: '',
     experienceReq: '',
     salaryRange: '',
-    level: '',
+    salaryText: '',
     sort: 'newest',
     page: 0,
   };
@@ -42,24 +45,12 @@ function createInitialFilters() {
 function countActiveFilters(filters) {
   let count = 0;
   if (filters.keyword.trim()) count += 1;
-  if (filters.location) count += 1;
-  if (filters.industryId) count += 1;
-  if (filters.workType) count += 1;
-  if (filters.experienceReq) count += 1;
-  if (filters.salaryRange) count += 1;
-  if (filters.level) count += 1;
+  if (filters.location.trim()) count += 1;
+  if (filters.industryId || filters.industry.trim()) count += 1;
+  if (filters.workType.trim()) count += 1;
+  if (filters.experienceReq.trim()) count += 1;
+  if (filters.salaryRange || filters.salaryText.trim()) count += 1;
   return count;
-}
-
-function renderSelectOptions(items, { valueKey = 'name', labelKey = 'name', selected = '', placeholder = 'Tất cả' } = {}) {
-  const opts = [`<option value="">${esc(placeholder)}</option>`];
-  (items || []).forEach((item) => {
-    const val = typeof item === 'string' ? item : String(item[valueKey] ?? '');
-    const lbl = typeof item === 'string' ? item : String(item[labelKey] ?? '');
-    const isSel = String(selected) === val ? ' selected' : '';
-    opts.push(`<option value="${esc(val)}"${isSel}>${esc(lbl)}</option>`);
-  });
-  return opts.join('');
 }
 
 function renderJobCard(job, { isSaved = false, isSaving = false, showSaveBtn = true } = {}) {
@@ -85,10 +76,10 @@ function renderJobCard(job, { isSaved = false, isSaving = false, showSaveBtn = t
             data-home-action="open-company"
             data-company-id="${esc(job.companyId)}"
           >
-            <span class="truncate">${esc(job.companyName || 'Doanh nghiệp')}</span>
+            <span class="truncate">${esc(job.companyName || t('home.companyFallback'))}</span>
             ${
               job.companyVerified
-                ? `<span class="verified-inline-icon" title="Doanh nghiệp đã xác minh">${icon('checkCircle', 'icon-sm')}</span>`
+                ? `<span class="verified-inline-icon" title="${esc(t('home.verifiedCompanyTitle'))}">${icon('checkCircle', 'icon-sm')}</span>`
                 : ''
             }
           </button>
@@ -101,27 +92,27 @@ function renderJobCard(job, { isSaved = false, isSaving = false, showSaveBtn = t
       <div class="job-card-tags">
         <span class="job-meta-pill">
           ${icon('mapPin', 'icon-sm')}
-          <span>${esc(job.location)}</span>
+          <span>${esc(tCategory(job.location))}</span>
         </span>
         <span class="job-meta-pill">
           ${icon('briefcase', 'icon-sm')}
-          <span>${esc(job.workType)}</span>
+          <span>${esc(tCategory(job.workType))}</span>
         </span>
         <span class="job-meta-pill">
           ${icon('award', 'icon-sm')}
-          <span>${esc(job.level)}</span>
+          <span>${esc(tCategory(job.level))}</span>
         </span>
         ${
           job.experienceReq
             ? `<span class="job-meta-pill">
                 ${icon('clock', 'icon-sm')}
-                <span>${esc(job.experienceReq)}</span>
+                <span>${esc(tCategory(job.experienceReq))}</span>
               </span>`
             : ''
         }
         ${
           job.industryName
-            ? `<span class="job-meta-pill">${esc(job.industryName)}</span>`
+            ? `<span class="job-meta-pill">${esc(tCategory(job.industryName))}</span>`
             : ''
         }
       </div>
@@ -130,15 +121,15 @@ function renderJobCard(job, { isSaved = false, isSaving = false, showSaveBtn = t
         <div class="job-card-meta-muted">
           ${
             job.expired
-              ? `<span class="badge badge-red">${icon('clock', 'icon-sm')}<span>Đã hết hạn</span></span>`
+              ? `<span class="badge badge-red">${icon('clock', 'icon-sm')}<span>${esc(t('home.expiredBadge'))}</span></span>`
               : `<span class="job-card-meta-item">
                   ${icon('calendar', 'icon-sm')}
-                  <span>Hạn nộp: ${esc(formatDate(job.deadline))}</span>
+                  <span>${esc(t('home.deadlinePrefix'))} ${esc(formatDate(job.deadline))}</span>
                 </span>`
           }
           <span class="job-card-meta-item" data-job-views="${esc(job.id)}">
             ${icon('eye', 'icon-sm')}
-            <span>${esc(job.viewCount)} lượt xem</span>
+            <span>${esc(job.viewCount)} ${esc(t('home.viewsSuffix'))}</span>
           </span>
         </div>
 
@@ -151,11 +142,11 @@ function renderJobCard(job, { isSaved = false, isSaving = false, showSaveBtn = t
                   data-home-action="toggle-save"
                   data-job-id="${esc(job.id)}"
                   aria-pressed="${isSaved ? 'true' : 'false'}"
-                  title="${isSaved ? 'Bỏ lưu việc làm' : 'Lưu việc làm'}"
+                  title="${esc(isSaved ? t('home.unsaveTitle') : t('home.saveTitle'))}"
                   ${isSaving ? 'disabled' : ''}
                 >
                   ${icon('bookmark', 'icon-sm')}
-                  <span>${isSaved ? 'Đã lưu' : 'Lưu'}</span>
+                  <span>${esc(isSaved ? t('home.savedBtn') : t('home.saveBtn'))}</span>
                 </button>`
               : ''
           }
@@ -165,7 +156,7 @@ function renderJobCard(job, { isSaved = false, isSaving = false, showSaveBtn = t
             data-home-action="open-job"
             data-job-id="${esc(job.id)}"
           >
-            Xem chi tiết
+            ${esc(t('home.viewDetail'))}
           </button>
         </div>
       </div>
@@ -179,6 +170,24 @@ function renderJobCard(job, { isSaved = false, isSaving = false, showSaveBtn = t
 export function renderHomePage({ appRoot, query, navigate }) {
   let isDisposed = false;
   let filters = createInitialFilters();
+  if (query) {
+    const qKeyword = query.get('keyword');
+    const qLocation = query.get('location');
+    const qIndustry = query.get('industry');
+    const qWorkType = query.get('workType');
+    const qExperience = query.get('experienceReq');
+    const qSalaryText = query.get('salaryText');
+    const qSort = query.get('sort');
+    if (qKeyword) filters.keyword = qKeyword;
+    if (qLocation) filters.location = qLocation;
+    if (qIndustry) filters.industry = qIndustry;
+    if (qWorkType) filters.workType = qWorkType;
+    if (qExperience) filters.experienceReq = qExperience;
+    if (qSalaryText) filters.salaryText = qSalaryText;
+    if (qSort && ['newest', 'salary_desc', 'salary_asc', 'deadline'].includes(qSort)) {
+      filters.sort = qSort;
+    }
+  }
   let categories = null;
   let jobs = [];
   let pageMeta = null;
@@ -200,16 +209,16 @@ export function renderHomePage({ appRoot, query, navigate }) {
     onOpenChangePassword: () => openChangePasswordModal(),
     onLogout: () => performLogout(navigate),
     content: `
-      <section class="portal-hero" aria-label="Tổng quan Cổng Việc làm">
+      <section class="portal-hero" aria-label="${esc(t('home.heroEyebrow'))}">
         <div class="portal-hero-head">
           <div>
             <span class="portal-hero-eyebrow">
               ${icon('briefcase', 'icon-sm')}
-              <span>JobWeb · Cổng Tuyển dụng Chuẩn Production</span>
+              <span>${esc(t('home.heroEyebrow'))}</span>
             </span>
-            <h1>Tìm kiếm cơ hội nghề nghiệp phù hợp với bạn</h1>
+            <h1>${esc(t('home.heroTitle'))}</h1>
             <p class="portal-hero-sub">
-              Khám phá các vị trí tuyển dụng đã qua kiểm duyệt từ những doanh nghiệp uy tín trên toàn quốc.
+              ${esc(t('home.heroSub'))}
             </p>
           </div>
         </div>
@@ -217,24 +226,24 @@ export function renderHomePage({ appRoot, query, navigate }) {
         <div class="hero-stats-grid" id="portal-hero-stats">
           <div class="hero-stat-item">
             <div class="hero-stat-value">—</div>
-            <div class="hero-stat-label">Việc làm đang tuyển</div>
+            <div class="hero-stat-label">${esc(t('home.statOpenJobs'))}</div>
           </div>
           <div class="hero-stat-item">
             <div class="hero-stat-value">—</div>
-            <div class="hero-stat-label">Doanh nghiệp đang tuyển</div>
+            <div class="hero-stat-label">${esc(t('home.statCompanies'))}</div>
           </div>
           <div class="hero-stat-item">
             <div class="hero-stat-value">—</div>
-            <div class="hero-stat-label">Tin mới trong 7 ngày</div>
+            <div class="hero-stat-label">${esc(t('home.statNew7Days'))}</div>
           </div>
           <div class="hero-stat-item">
             <div class="hero-stat-value">—</div>
-            <div class="hero-stat-label">Nhóm ngành nghề</div>
+            <div class="hero-stat-label">${esc(t('home.statIndustries'))}</div>
           </div>
         </div>
       </section>
 
-      <section class="search-panel" aria-label="Tìm kiếm và lọc việc làm">
+      <section class="search-panel" aria-label="${esc(t('home.searchAria'))}">
         <form id="job-search-form" novalidate>
           <div class="search-bar-row">
             <div class="search-input-wrap">
@@ -245,72 +254,61 @@ export function renderHomePage({ appRoot, query, navigate }) {
                 name="keyword"
                 class="form-control"
                 maxlength="100"
-                placeholder="Tìm theo chức danh, kỹ năng, mô tả công việc hoặc tên công ty..."
-                aria-label="Từ khóa tìm kiếm việc làm"
+                placeholder="${esc(t('home.keywordPlaceholder'))}"
+                aria-label="${esc(t('home.keywordAria'))}"
               />
             </div>
             <button type="submit" class="btn btn-primary btn-lg">
               ${icon('search', 'icon-sm')}
-              <span>Tìm kiếm</span>
+              <span>${esc(t('common.search'))}</span>
             </button>
           </div>
 
-          <div class="filter-grid-6">
-            <div class="filter-field">
-              <label for="filter-location">Địa điểm</label>
-              <select id="filter-location" name="location" class="form-select">
-                <option value="">Tất cả địa điểm</option>
-              </select>
-            </div>
-
-            <div class="filter-field">
-              <label for="filter-industry">Ngành nghề</label>
-              <select id="filter-industry" name="industryId" class="form-select">
-                <option value="">Tất cả ngành nghề</option>
-              </select>
-            </div>
-
-            <div class="filter-field">
-              <label for="filter-work-type">Hình thức làm việc</label>
-              <select id="filter-work-type" name="workType" class="form-select">
-                <option value="">Tất cả hình thức</option>
-              </select>
-            </div>
-
-            <div class="filter-field">
-              <label for="filter-experience">Kinh nghiệm</label>
-              <select id="filter-experience" name="experienceReq" class="form-select">
-                <option value="">Tất cả kinh nghiệm</option>
-              </select>
-            </div>
-
-            <div class="filter-field">
-              <label for="filter-salary">Mức lương</label>
-              <select id="filter-salary" name="salaryRange" class="form-select">
-                <option value="">Tất cả mức lương</option>
-              </select>
-            </div>
-
-            <div class="filter-field">
-              <label for="filter-level">Cấp bậc</label>
-              <select id="filter-level" name="level" class="form-select">
-                <option value="">Tất cả cấp bậc</option>
-              </select>
-            </div>
+          <div class="filter-grid-5">
+            ${renderCombobox({
+              id: 'filter-location',
+              name: 'location',
+              label: t('home.locationLabel'),
+              placeholder: t('home.allLocations'),
+            })}
+            ${renderCombobox({
+              id: 'filter-industry',
+              name: 'industry',
+              label: t('home.industryLabel'),
+              placeholder: t('home.allIndustries'),
+            })}
+            ${renderCombobox({
+              id: 'filter-work-type',
+              name: 'workType',
+              label: t('home.workTypeLabel'),
+              placeholder: t('home.allWorkTypes'),
+            })}
+            ${renderCombobox({
+              id: 'filter-experience',
+              name: 'experienceReq',
+              label: t('home.experienceLabel'),
+              placeholder: t('home.allExperiences'),
+            })}
+            ${renderCombobox({
+              id: 'filter-salary',
+              name: 'salary',
+              label: t('home.salaryLabel'),
+              placeholder: t('home.allSalaries'),
+            })}
           </div>
 
           <div class="search-toolbar">
             <div class="flex items-center gap-2 flex-wrap" id="search-summary">
-              <span class="text-sm text-muted">Đang tải danh sách việc làm...</span>
+              <span class="text-sm text-muted">${esc(t('home.loadingJobs'))}</span>
             </div>
 
             <div class="search-toolbar-right">
-              <label for="filter-sort" class="text-xs text-muted font-semibold">Sắp xếp:</label>
-              <select id="filter-sort" name="sort" class="form-select sort-select" aria-label="Sắp xếp kết quả">
-                <option value="newest">Mới nhất</option>
-                <option value="salary_desc">Lương cao đến thấp</option>
-                <option value="salary_asc">Lương thấp đến cao</option>
-                <option value="deadline">Hạn nộp gần nhất</option>
+              <label for="filter-sort" class="text-xs text-muted font-semibold">${esc(t('home.sortLabel'))}</label>
+              <select id="filter-sort" name="sort" class="form-select sort-select" aria-label="${esc(t('home.sortAria'))}">
+                <option value="newest">${esc(t('home.sortNewest'))}</option>
+                <option value="salary_desc">${esc(t('home.sortSalaryDesc'))}</option>
+                <option value="salary_asc">${esc(t('home.sortSalaryAsc'))}</option>
+                <option value="deadline">${esc(t('home.sortDeadline'))}</option>
               </select>
 
               <button
@@ -321,7 +319,7 @@ export function renderHomePage({ appRoot, query, navigate }) {
                 disabled
               >
                 ${icon('rotateCcw', 'icon-sm')}
-                <span>Đặt lại bộ lọc</span>
+                <span>${esc(t('home.resetFilters'))}</span>
               </button>
             </div>
           </div>
@@ -440,20 +438,56 @@ export function renderHomePage({ appRoot, query, navigate }) {
     });
   };
 
+  let filterInputTimer = null;
+
+  const comboApi = searchForm
+    ? bindComboboxes(searchForm, {
+        onSelect: (name, opt) => {
+          clearTimeout(filterInputTimer);
+          if (name === 'industry') {
+            filters.industryId = opt?.value || '';
+            filters.industry = '';
+          } else if (name === 'salary') {
+            filters.salaryRange = opt?.value || '';
+            filters.salaryText = '';
+          } else if (name in filters) {
+            filters[name] = opt?.value || '';
+          }
+          filters.page = 0;
+          loadJobs();
+        },
+        onInputChange: (name, rawText) => {
+          const text = String(rawText || '').trim();
+          if (name === 'industry') {
+            filters.industryId = '';
+            filters.industry = text;
+          } else if (name === 'salary') {
+            filters.salaryRange = '';
+            filters.salaryText = text;
+          } else if (name in filters) {
+            filters[name] = text;
+          }
+          filters.page = 0;
+          clearTimeout(filterInputTimer);
+          filterInputTimer = setTimeout(() => {
+            if (!isDisposed) loadJobs();
+          }, 260);
+        },
+      })
+    : null;
+
   const syncFormInputs = () => {
     if (!searchForm) return;
-    const setVal = (name, val) => {
-      const el = searchForm.elements.namedItem(name);
-      if (el && 'value' in el) el.value = val ?? '';
-    };
-    setVal('keyword', filters.keyword);
-    setVal('location', filters.location);
-    setVal('industryId', filters.industryId);
-    setVal('workType', filters.workType);
-    setVal('experienceReq', filters.experienceReq);
-    setVal('salaryRange', filters.salaryRange);
-    setVal('level', filters.level);
-    setVal('sort', filters.sort);
+    const kwEl = searchForm.elements.namedItem('keyword');
+    if (kwEl && 'value' in kwEl) kwEl.value = filters.keyword ?? '';
+    const sortEl = searchForm.elements.namedItem('sort');
+    if (sortEl && 'value' in sortEl) sortEl.value = filters.sort ?? 'newest';
+
+    comboApi?.syncValue('location', filters.location);
+    comboApi?.syncValue('industry', filters.industry);
+    comboApi?.syncValue('workType', filters.workType);
+    comboApi?.syncValue('experienceReq', filters.experienceReq);
+    comboApi?.syncValue('salary', filters.salaryText);
 
     if (resetBtn) {
       resetBtn.disabled = countActiveFilters(filters) === 0 && filters.sort === 'newest';
@@ -461,46 +495,37 @@ export function renderHomePage({ appRoot, query, navigate }) {
   };
 
   const populateFilterDropdowns = () => {
-    if (!searchForm || !categories) return;
-    const setOptions = (selector, items, opts) => {
-      const el = $(selector, searchForm);
-      if (el) el.innerHTML = renderSelectOptions(items, opts);
-    };
+    if (!comboApi || !categories) return;
 
-    setOptions('#filter-location', categories.locations, {
-      valueKey: 'name',
-      labelKey: 'name',
-      selected: filters.location,
-      placeholder: 'Tất cả địa điểm',
-    });
-    setOptions('#filter-industry', categories.industries, {
-      valueKey: 'id',
-      labelKey: 'name',
-      selected: filters.industryId,
-      placeholder: 'Tất cả ngành nghề',
-    });
-    setOptions('#filter-work-type', categories.workTypes, {
-      valueKey: 'name',
-      labelKey: 'name',
-      selected: filters.workType,
-      placeholder: 'Tất cả hình thức',
-    });
-    setOptions('#filter-experience', categories.experiences, {
-      selected: filters.experienceReq,
-      placeholder: 'Tất cả kinh nghiệm',
-    });
-    setOptions('#filter-salary', categories.salaryRanges, {
-      valueKey: 'code',
-      labelKey: 'label',
-      selected: filters.salaryRange,
-      placeholder: 'Tất cả mức lương',
-    });
-    setOptions('#filter-level', categories.levels, {
-      valueKey: 'name',
-      labelKey: 'name',
-      selected: filters.level,
-      placeholder: 'Tất cả cấp bậc',
-    });
+    const mapSimple = (items) =>
+      (items || []).map((item) => {
+        const raw = typeof item === 'string' ? item : String(item.name ?? '');
+        return {
+          value: raw,
+          label: tCategory(raw),
+          searchText: raw,
+        };
+      });
+
+    comboApi.setOptions('location', mapSimple(categories.locations));
+    comboApi.setOptions(
+      'industry',
+      (categories.industries || []).map((item) => ({
+        value: String(item.id ?? ''),
+        label: tCategory(item.name ?? ''),
+        searchText: String(item.name ?? ''),
+      }))
+    );
+    comboApi.setOptions('workType', mapSimple(categories.workTypes));
+    comboApi.setOptions('experienceReq', mapSimple(categories.experiences));
+    comboApi.setOptions(
+      'salary',
+      (categories.salaryRanges || []).map((item) => ({
+        value: String(item.code ?? ''),
+        label: tCategory(item.label ?? ''),
+        searchText: String(item.label ?? ''),
+      }))
+    );
   };
 
   const renderSummary = () => {
@@ -509,13 +534,13 @@ export function renderHomePage({ appRoot, query, navigate }) {
     const total = pageMeta?.totalElements ?? jobs.length;
     summaryEl.innerHTML = `
       <span class="text-sm text-secondary">
-        Tìm thấy <strong>${esc(total)}</strong> việc làm đang tuyển
+        ${esc(t('home.foundJobs', { total }))}
       </span>
       ${
         activeCount > 0
           ? `<span class="badge badge-blue">
               ${icon('filter', 'icon-sm')}
-              <span>${esc(activeCount)} bộ lọc đang áp dụng</span>
+              <span>${esc(t('home.activeFilters', { count: activeCount }))}</span>
             </span>`
           : ''
       }
@@ -532,19 +557,19 @@ export function renderHomePage({ appRoot, query, navigate }) {
       statsEl.innerHTML = `
         <div class="hero-stat-item">
           <div class="hero-stat-value">${esc(data.openJobs)}</div>
-          <div class="hero-stat-label">Việc làm đang tuyển</div>
+          <div class="hero-stat-label">${esc(t('home.statOpenJobs'))}</div>
         </div>
         <div class="hero-stat-item">
           <div class="hero-stat-value">${esc(data.hiringCompanies)}</div>
-          <div class="hero-stat-label">Doanh nghiệp đang tuyển</div>
+          <div class="hero-stat-label">${esc(t('home.statCompanies'))}</div>
         </div>
         <div class="hero-stat-item">
           <div class="hero-stat-value">${esc(data.newJobsLast7Days)}</div>
-          <div class="hero-stat-label">Tin mới trong 7 ngày</div>
+          <div class="hero-stat-label">${esc(t('home.statNew7Days'))}</div>
         </div>
         <div class="hero-stat-item">
           <div class="hero-stat-value">${esc(data.activeIndustries)}</div>
-          <div class="hero-stat-label">Nhóm ngành nghề</div>
+          <div class="hero-stat-label">${esc(t('home.statIndustries'))}</div>
         </div>
       `;
     } catch {
@@ -572,12 +597,13 @@ export function renderHomePage({ appRoot, query, navigate }) {
     try {
       const { data, meta } = await apiClient.get('/jobs', {
         keyword: filters.keyword.trim() || undefined,
-        location: filters.location || undefined,
+        location: filters.location.trim() || undefined,
         industryId: filters.industryId || undefined,
-        workType: filters.workType || undefined,
-        experienceReq: filters.experienceReq || undefined,
+        industry: filters.industry.trim() || undefined,
+        workType: filters.workType.trim() || undefined,
+        experienceReq: filters.experienceReq.trim() || undefined,
         salaryRange: filters.salaryRange || undefined,
-        level: filters.level || undefined,
+        salaryText: filters.salaryText.trim() || undefined,
         sort: filters.sort || 'newest',
         page: filters.page,
         size: DEFAULT_PAGE_SIZE,
@@ -598,11 +624,11 @@ export function renderHomePage({ appRoot, query, navigate }) {
         const hasFilter = countActiveFilters(filters) > 0;
         resultsBodyEl.innerHTML = renderEmptyState({
           iconName: 'search',
-          title: 'Không tìm thấy việc làm phù hợp',
+          title: t('home.emptyTitle'),
           description: hasFilter
-            ? 'Không có tin tuyển dụng nào khớp với bộ lọc hiện tại. Hãy thử từ khóa khác hoặc đặt lại bộ lọc.'
-            : 'Hiện chưa có tin tuyển dụng nào đang mở. Vui lòng quay lại sau.',
-          ctaLabel: hasFilter ? 'Đặt lại bộ lọc' : '',
+            ? t('home.emptyDescFiltered')
+            : t('home.emptyDescDefault'),
+          ctaLabel: hasFilter ? t('home.resetFilters') : '',
           ctaAction: hasFilter ? 'reset-filters' : '',
         });
         paginationEl.innerHTML = '';
@@ -619,11 +645,11 @@ export function renderHomePage({ appRoot, query, navigate }) {
       jobs = [];
       pageMeta = null;
       if (summaryEl) {
-        summaryEl.innerHTML = `<span class="text-sm text-danger">Không thể tải dữ liệu việc làm</span>`;
+        summaryEl.innerHTML = `<span class="text-sm text-danger">${esc(t('home.loadErrorSummary'))}</span>`;
       }
       resultsBodyEl.innerHTML = renderErrorState({
-        title: 'Không thể tải danh sách việc làm',
-        message: err?.message || 'Đã xảy ra lỗi khi kết nối máy chủ. Vui lòng thử lại.',
+        title: t('home.loadErrorTitle'),
+        message: err?.message || t('common.loadErrorMsg'),
         retryAction: 'retry-jobs',
       });
       paginationEl.innerHTML = '';
@@ -700,6 +726,9 @@ export function renderHomePage({ appRoot, query, navigate }) {
       })
     : () => {};
 
+  // Sync initial URL query filters (e.g. from AI Chatbot) into DOM inputs before loading
+  syncFormInputs();
+
   // Initial parallel fetch
   loadStats();
   loadCategories();
@@ -717,8 +746,10 @@ export function renderHomePage({ appRoot, query, navigate }) {
 
   return () => {
     isDisposed = true;
+    clearTimeout(filterInputTimer);
     searchForm?.removeEventListener('submit', onFormSubmit);
     searchForm?.removeEventListener('change', onFilterChange);
+    comboApi?.cleanup();
     unbindClicks();
     unbindPagination();
     cleanup();

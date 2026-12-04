@@ -66,6 +66,7 @@ public class JobSearchRepository {
                  FROM jobs j
                  JOIN users u ON u.id = j.employer_id
                  LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id
+                 LEFT JOIN categories c_ind ON c_ind.id = j.industry_id
                  WHERE j.status = 'APPROVED'
                    AND j.deleted_at IS NULL
                    AND j.deadline >= :today
@@ -78,20 +79,24 @@ public class JobSearchRepository {
             appendKeyword(where, params, c.keyword());
         }
         if (StringUtils.hasText(c.location())) {
-            where.append(" AND j.location = :location");
-            params.put("location", c.location());
+            where.append(" AND LOWER(j.location) LIKE :location ESCAPE '!'");
+            params.put("location", "%" + escapeLike(c.location().trim().toLowerCase(Locale.ROOT)) + "%");
         }
         if (c.industryId() != null) {
             where.append(" AND j.industry_id = :industryId");
             params.put("industryId", c.industryId());
         }
+        if (StringUtils.hasText(c.industry())) {
+            where.append(" AND LOWER(c_ind.name) LIKE :industryLike ESCAPE '!'");
+            params.put("industryLike", "%" + escapeLike(c.industry().trim().toLowerCase(Locale.ROOT)) + "%");
+        }
         if (StringUtils.hasText(c.workType())) {
-            where.append(" AND j.work_type = :workType");
-            params.put("workType", c.workType());
+            where.append(" AND LOWER(j.work_type) LIKE :workType ESCAPE '!'");
+            params.put("workType", "%" + escapeLike(c.workType().trim().toLowerCase(Locale.ROOT)) + "%");
         }
         if (StringUtils.hasText(c.experienceReq())) {
-            where.append(" AND j.experience_req = :experienceReq");
-            params.put("experienceReq", c.experienceReq());
+            where.append(" AND LOWER(j.experience_req) LIKE :experienceReq ESCAPE '!'");
+            params.put("experienceReq", "%" + escapeLike(c.experienceReq().trim().toLowerCase(Locale.ROOT)) + "%");
         }
         if (StringUtils.hasText(c.level())) {
             where.append(" AND j.level = :level");

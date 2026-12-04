@@ -184,16 +184,29 @@ class AnalyticsAuditAndTrashIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.fromDate").exists());
 
-        // Valid stats request -> 200 with 12-month series & KPIs
+        // Valid stats request -> 200 with 12-month series, detailed series & KPIs
         mockMvc.perform(get("/api/v1/admin/stats")
                         .param("period", "12M")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalJobs").value(1))
+                .andExpect(jsonPath("$.data.activeOpenJobs").value(1))
+                .andExpect(jsonPath("$.data.activeJobRatePercent").value(100.0))
+                .andExpect(jsonPath("$.data.avgApplicationsPerJob").value(1.0))
                 .andExpect(jsonPath("$.data.totalApplications").value(1))
                 .andExpect(jsonPath("$.data.interviewApplications").value(1))
                 .andExpect(jsonPath("$.data.interviewRatePercent").value(100.0))
-                .andExpect(jsonPath("$.data.monthlySeries", hasSize(12)));
+                .andExpect(jsonPath("$.data.monthlySeries", hasSize(12)))
+                .andExpect(jsonPath("$.data.detailedMonthlySeries", hasSize(12)))
+                .andExpect(jsonPath("$.data.userRoleBreakdown", hasSize(2)));
+
+        // Extended periods from CODE/ (THIS_MONTH, THIS_QUARTER, THIS_YEAR, LAST_YEAR)
+        mockMvc.perform(get("/api/v1/admin/stats")
+                        .param("period", "THIS_YEAR")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.period").value("THIS_YEAR"))
+                .andExpect(jsonPath("$.data.detailedMonthlySeries", hasSize(12)));
 
         // Export CSV -> starts with UTF-8 BOM (0xEF, 0xBB, 0xBF) & Content-Disposition attachment
         MvcResult csvRes = mockMvc.perform(get("/api/v1/admin/stats/export")

@@ -13,3 +13,14 @@ spring:
 app:
   storage:
     upload-dir: ${java.io.tmpdir}/jobweb-test-uploads
+  gemini:
+    enabled: true
+    api-key: test-mock-gemini-key
+    primary-model: gemini-3.5-flash-lite
+    reasoning-model: gemini-3.8-flash
+    fallback-model: gemini-2.5-flash-lite
+    rate-limit:
+      guest-per-minute: 5
+      guest-per-hour: 20
+      user-per-minute: 10
+      user-per-hour: 40

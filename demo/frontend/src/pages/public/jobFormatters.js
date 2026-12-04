@@ -1,7 +1,8 @@
 import { esc } from '../../core/dom.js';
+import { getLocale, t } from '../../core/i18n.js';
 
 /**
- * Format salary range (VNĐ) concisely in millions, e.g. "30 - 45 triệu".
+ * Format salary range (VNĐ) concisely in millions, localized for VI/EN.
  * @param {number | string | null | undefined} min
  * @param {number | string | null | undefined} max
  * @returns {string}
@@ -9,7 +10,7 @@ import { esc } from '../../core/dom.js';
 export function formatSalary(min, max) {
   const nMin = Number(min);
   const nMax = Number(max);
-  if (!Number.isFinite(nMin) && !Number.isFinite(nMax)) return 'Thỏa thuận';
+  if (!Number.isFinite(nMin) && !Number.isFinite(nMax)) return t('common.negotiable');
 
   const toMillion = (val) => {
     const m = val / 1_000_000;
@@ -17,16 +18,16 @@ export function formatSalary(min, max) {
   };
 
   if (nMin > 0 && nMax > 0) {
-    if (nMin === nMax) return `${toMillion(nMin)} triệu`;
-    return `${toMillion(nMin)} – ${toMillion(nMax)} triệu`;
+    if (nMin === nMax) return t('common.salarySingle', { val: toMillion(nMin) });
+    return t('common.salaryRange', { min: toMillion(nMin), max: toMillion(nMax) });
   }
-  if (nMin > 0) return `Từ ${toMillion(nMin)} triệu`;
-  if (nMax > 0) return `Đến ${toMillion(nMax)} triệu`;
-  return 'Thỏa thuận';
+  if (nMin > 0) return t('common.salaryFrom', { min: toMillion(nMin) });
+  if (nMax > 0) return t('common.salaryTo', { max: toMillion(nMax) });
+  return t('common.negotiable');
 }
 
 /**
- * Format ISO date (YYYY-MM-DD or ISO datetime) to DD/MM/YYYY.
+ * Format ISO date (YYYY-MM-DD or ISO datetime) localized for VI (DD/MM/YYYY) or EN (MMM DD, YYYY).
  * @param {string | null | undefined} iso
  * @returns {string}
  */
@@ -35,6 +36,16 @@ export function formatDate(iso) {
   const datePart = String(iso).slice(0, 10);
   const parts = datePart.split('-');
   if (parts.length !== 3) return String(iso);
+  if (getLocale() === 'en') {
+    const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (!Number.isNaN(dt.getTime())) {
+      return new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: '2-digit',
+        year: 'numeric',
+      }).format(dt);
+    }
+  }
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 

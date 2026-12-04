@@ -86,6 +86,8 @@ public class ProfileService {
 
         user.setEmail(email);
         user.setPhone(phone);
+        user.setDob(request.dob());
+        user.setGender(trimToNull(request.gender()));
         userRepository.save(user);
 
         profile.setFullName(request.fullName().trim());

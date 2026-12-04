@@ -14,6 +14,7 @@ import {
   showFieldErrors,
 } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
+import { t, tGender } from '../../core/i18n.js';
 import { AppModal, confirmDialog } from '../../components/modal.js';
 import { toast } from '../../components/toast.js';
 import {
@@ -26,11 +27,24 @@ import { openChangePasswordModal, performLogout } from '../auth/authModals.js';
 import { formatDate } from '../public/jobFormatters.js';
 
 const MAX_CV_BYTES = 5 * 1024 * 1024;
+const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
+const ALLOWED_AVATAR_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 const ALLOWED_CV_MIMES = [
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ];
+
+function getCvInitials(name) {
+  if (!name) return 'CV';
+  return String(name)
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase();
+}
 
 function renderEducationRow(item = {}) {
   return `
@@ -110,14 +124,19 @@ function renderSkillRow(item = { name: '', level: 80 }) {
 function renderCvCard(cv) {
   const isOnline = cv.cvType === 'ONLINE';
   const tplName = getTemplateLabel(cv.templateCode);
+  const avatarThumb = isOnline ? safeAssetUrl(cv.content?.avatarUrl) : '';
 
   return `
     <article class="cv-card ${cv.isDefault ? 'is-default' : ''}" data-cv-id="${esc(cv.id)}">
       <div class="cv-card-top">
         <div class="flex items-center gap-3" style="min-width: 0; flex: 1;">
-          <div class="cv-card-icon ${isOnline ? '' : 'is-upload'}">
-            ${icon(isOnline ? 'fileText' : 'upload')}
-          </div>
+          ${
+            avatarThumb
+              ? `<img src="${esc(avatarThumb)}" alt="${esc(cv.content?.fullName || cv.title)}" class="cv-card-avatar-thumb" />`
+              : `<div class="cv-card-icon ${isOnline ? '' : 'is-upload'}">
+                  ${icon(isOnline ? 'fileText' : 'upload')}
+                </div>`
+          }
           <div style="min-width: 0; flex: 1;">
             <h3 class="cv-card-title" title="${esc(cv.title)}">${esc(cv.title)}</h3>
             <div class="text-xs text-muted mt-1">
@@ -231,7 +250,7 @@ function renderCvCard(cv) {
 /**
  * Render Seeker CV Management Page (Phase 5 — FR2).
  */
-export function renderSeekerCvsPage({ appRoot, navigate }) {
+export function renderSeekerCvsPage({ appRoot, query, navigate }) {
   let isDisposed = false;
   let cvs = [];
 
@@ -243,19 +262,19 @@ export function renderSeekerCvsPage({ appRoot, navigate }) {
     content: `
       <section class="page-header">
         <div>
-          <h1>Quản lý CV cá nhân</h1>
+          <h1>${esc(t('cv.pageTitle'))}</h1>
           <p class="page-header-subtitle">
-            Tạo CV trực tuyến với 4 mẫu in chuẩn A4 hoặc tải lên tệp PDF/DOC/DOCX để ứng tuyển nhanh chóng.
+            ${esc(t('cv.pageSubtitle'))}
           </p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
           <button type="button" class="btn btn-secondary btn-sm" data-cvs-action="open-upload">
             ${icon('upload', 'icon-sm')}
-            <span>Tải lên PDF/DOCX</span>
+            <span>${esc(t('cv.uploadBtn'))}</span>
           </button>
           <button type="button" class="btn btn-primary btn-sm" data-cvs-action="open-create">
             ${icon('plus', 'icon-sm')}
-            <span>Tạo CV trực tuyến</span>
+            <span>${esc(t('cv.createBtn'))}</span>
           </button>
         </div>
       </section>
@@ -303,20 +322,53 @@ export function renderSeekerCvsPage({ appRoot, navigate }) {
     }
   };
 
-  const openOnlineCvModal = (existingCv = null) => {
+  const openOnlineCvModal = async (existingCv = null) => {
     const isEdit = Boolean(existingCv);
     const { user } = getAuthState();
+    let profilePrefill = null;
+    if (!isEdit) {
+      try {
+        const profileRes = await apiClient.get('/seeker/profile');
+        profilePrefill = profileRes?.data || null;
+      } catch {
+        profilePrefill = null;
+      }
+      if (isDisposed) return;
+    }
+
     const content = existingCv?.content || {
-      fullName: user?.fullName || '',
+      fullName: profilePrefill?.fullName || user?.fullName || '',
       headline: '',
-      email: user?.email || '',
-      phone: user?.phone || '',
-      address: '',
+      email: profilePrefill?.email || user?.email || '',
+      phone: profilePrefill?.phone || user?.phone || '',
+      address: profilePrefill?.address || '',
+      avatarUrl: profilePrefill?.avatarUrl || '',
+      gender: profilePrefill?.gender || '',
+      dob: profilePrefill?.dob || '',
       objective: '',
       education: [{}],
       experience: [{}],
       skills: [{ name: '', level: 80 }],
     };
+
+    const todayStr = new Date().toLocaleDateString('en-CA');
+    let currentAvatarUrl = safeAssetUrl(content.avatarUrl) || '';
+    let pendingAvatarFile = null;
+    let previewObjectUrl = null;
+    const revokeAvatarPreview = () => {
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+      }
+    };
+
+    const renderAvatarPreviewInner = (src, fullName) =>
+      src
+        ? `<img src="${esc(src)}" alt="${esc(fullName || 'Avatar')}" />`
+        : `<span>${esc(getCvInitials(fullName))}</span>`;
+
+    const genderVal = content.gender || '';
+    const dobVal = content.dob ? String(content.dob).slice(0, 10) : '';
 
     const modal = new AppModal({
       title: isEdit ? 'Chỉnh sửa CV trực tuyến' : 'Tạo CV trực tuyến mới',
@@ -336,10 +388,38 @@ export function renderSeekerCvsPage({ appRoot, navigate }) {
               <label class="form-label" for="cv-template">Mẫu hiển thị A4<span class="form-required">*</span></label>
               <select id="cv-template" name="templateCode" class="form-select">
                 ${CV_TEMPLATES.map(
-                  (t) => `<option value="${esc(t.code)}" ${(existingCv?.templateCode || 't0') === t.code ? 'selected' : ''}>${esc(t.name)} — ${esc(t.desc)}</option>`
+                  (tpl) => `<option value="${esc(tpl.code)}" ${(existingCv?.templateCode || 't0') === tpl.code ? 'selected' : ''}>${esc(tpl.name)} — ${esc(tpl.desc)}</option>`
                 ).join('')}
               </select>
               <span class="form-error" data-error-for="templateCode"></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <span class="form-label">${esc(t('cv.avatarLabel'))}</span>
+            <div class="cv-avatar-editor">
+              <div class="cv-avatar-editor-preview" data-cv-avatar-preview>
+                ${renderAvatarPreviewInner(currentAvatarUrl, content.fullName)}
+              </div>
+              <div class="flex-col gap-2" style="min-width: 0; flex: 1;">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <label for="cv-avatar-input" class="btn btn-secondary btn-sm">
+                    ${icon('upload', 'icon-sm')}
+                    <span>${esc(t('cv.chooseAvatar'))}</span>
+                  </label>
+                  <input id="cv-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm text-danger ${currentAvatarUrl ? '' : 'hidden'}"
+                    data-cv-avatar-remove
+                  >
+                    ${icon('trash', 'icon-sm')}
+                    <span>${esc(t('cv.removeAvatar'))}</span>
+                  </button>
+                </div>
+                <span class="form-hint" data-cv-avatar-hint>${esc(t('cv.avatarHint'))}</span>
+                <span class="form-error" data-error-for="avatarUrl"></span>
+              </div>
             </div>
           </div>
 
@@ -352,6 +432,24 @@ export function renderSeekerCvsPage({ appRoot, navigate }) {
             <div class="form-group">
               <label class="form-label" for="cv-headline">Vị trí mong muốn</label>
               <input id="cv-headline" name="headline" type="text" class="form-control" maxlength="120" value="${esc(content.headline || '')}" placeholder="VD: Full-Stack Engineer" />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="cv-gender">${esc(t('cv.genderLabel'))}</label>
+              <select id="cv-gender" name="gender" class="form-select">
+                <option value="">${esc(t('cv.genderPlaceholder'))}</option>
+                <option value="Nam" ${genderVal === 'Nam' ? 'selected' : ''}>${esc(tGender('Nam'))}</option>
+                <option value="Nữ" ${genderVal === 'Nữ' ? 'selected' : ''}>${esc(tGender('Nữ'))}</option>
+                <option value="Khác" ${genderVal === 'Khác' ? 'selected' : ''}>${esc(tGender('Khác'))}</option>
+              </select>
+              <span class="form-error" data-error-for="gender"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="cv-dob">${esc(t('cv.dobLabel'))}</label>
+              <input id="cv-dob" name="dob" type="date" class="form-control" max="${esc(todayStr)}" value="${esc(dobVal)}" />
+              <span class="form-error" data-error-for="dob"></span>
             </div>
           </div>
 
@@ -440,6 +538,54 @@ export function renderSeekerCvsPage({ appRoot, navigate }) {
     const form = modal.dialogEl?.querySelector('[data-online-cv-form]');
     const alertEl = modal.dialogEl?.querySelector('[data-form-alert]');
     const submitBtn = modal.dialogEl?.querySelector('[data-cv-submit]');
+    const avatarInput = modal.dialogEl?.querySelector('#cv-avatar-input');
+    const avatarPreviewEl = modal.dialogEl?.querySelector('[data-cv-avatar-preview]');
+    const avatarRemoveBtn = modal.dialogEl?.querySelector('[data-cv-avatar-remove]');
+    const avatarHintEl = modal.dialogEl?.querySelector('[data-cv-avatar-hint]');
+
+    const onAvatarChange = (e) => {
+      const file = e.target?.files?.[0];
+      if (!file) return;
+      if (!ALLOWED_AVATAR_MIMES.includes(file.type)) {
+        toast.error(t('cv.avatarTypeError'));
+        e.target.value = '';
+        return;
+      }
+      if (file.size > MAX_AVATAR_BYTES) {
+        toast.error(t('cv.avatarSizeError'));
+        e.target.value = '';
+        return;
+      }
+      revokeAvatarPreview();
+      pendingAvatarFile = file;
+      previewObjectUrl = URL.createObjectURL(file);
+      if (avatarPreviewEl) {
+        avatarPreviewEl.innerHTML = renderAvatarPreviewInner(
+          previewObjectUrl,
+          form?.querySelector('#cv-fullname')?.value || content.fullName
+        );
+      }
+      avatarRemoveBtn?.classList.remove('hidden');
+      if (avatarHintEl) avatarHintEl.textContent = t('cv.avatarPending');
+    };
+
+    const onAvatarRemove = () => {
+      revokeAvatarPreview();
+      pendingAvatarFile = null;
+      currentAvatarUrl = '';
+      if (avatarInput) avatarInput.value = '';
+      if (avatarPreviewEl) {
+        avatarPreviewEl.innerHTML = renderAvatarPreviewInner(
+          '',
+          form?.querySelector('#cv-fullname')?.value || content.fullName
+        );
+      }
+      avatarRemoveBtn?.classList.add('hidden');
+      if (avatarHintEl) avatarHintEl.textContent = t('cv.avatarHint');
+    };
+
+    avatarInput?.addEventListener('change', onAvatarChange);
+    avatarRemoveBtn?.addEventListener('click', onAvatarRemove);
 
     const unbindModal = delegate(modal.dialogEl, 'click', '[data-add-row], [data-remove-row]', (_, btn) => {
       const addType = btn.getAttribute('data-add-row');
@@ -456,6 +602,9 @@ export function renderSeekerCvsPage({ appRoot, navigate }) {
 
     const origClose = modal.onClose;
     modal.onClose = () => {
+      revokeAvatarPreview();
+      avatarInput?.removeEventListener('change', onAvatarChange);
+      avatarRemoveBtn?.removeEventListener('click', onAvatarRemove);
       unbindModal();
       if (origClose) origClose();
     };
@@ -470,12 +619,17 @@ export function renderSeekerCvsPage({ appRoot, navigate }) {
       const templateCode = String(fd.get('templateCode') || 't0');
       const fullName = String(fd.get('fullName') || '').trim();
       const email = String(fd.get('email') || '').trim();
+      const gender = String(fd.get('gender') || '').trim();
+      const dob = String(fd.get('dob') || '').trim();
 
       const clientErrors = {};
       if (!title) clientErrors.title = 'Vui lòng nhập tiêu đề CV.';
       if (!fullName) clientErrors.fullName = 'Vui lòng nhập họ và tên.';
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         clientErrors.email = 'Vui lòng nhập địa chỉ email hợp lệ.';
+      }
+      if (dob && dob >= todayStr) {
+        clientErrors.dob = t('cv.dobPastError');
       }
       if (Object.keys(clientErrors).length > 0) {
         showFieldErrors(form, clientErrors);
@@ -506,26 +660,37 @@ export function renderSeekerCvsPage({ appRoot, navigate }) {
         }))
         .filter((s) => s.name);
 
-      const payload = {
-        title,
-        templateCode,
-        isDefault: Boolean(fd.get('isDefault')),
-        isPublic: Boolean(fd.get('isPublic')),
-        content: {
-          fullName,
-          headline: String(fd.get('headline') || '').trim(),
-          email,
-          phone: String(fd.get('phone') || '').trim(),
-          address: String(fd.get('address') || '').trim(),
-          objective: String(fd.get('objective') || '').trim(),
-          education,
-          experience,
-          skills,
-        },
-      };
-
       setButtonLoading(submitBtn, true, 'Đang lưu...');
       try {
+        if (pendingAvatarFile) {
+          const avatarFd = new FormData();
+          avatarFd.append('file', pendingAvatarFile);
+          const avatarRes = await apiClient.post('/seeker/cvs/avatar', avatarFd);
+          currentAvatarUrl = avatarRes?.data?.avatarUrl || currentAvatarUrl;
+          pendingAvatarFile = null;
+        }
+
+        const payload = {
+          title,
+          templateCode,
+          isDefault: Boolean(fd.get('isDefault')),
+          isPublic: Boolean(fd.get('isPublic')),
+          content: {
+            fullName,
+            headline: String(fd.get('headline') || '').trim(),
+            email,
+            phone: String(fd.get('phone') || '').trim(),
+            address: String(fd.get('address') || '').trim(),
+            avatarUrl: currentAvatarUrl || null,
+            gender: gender || null,
+            dob: dob || null,
+            objective: String(fd.get('objective') || '').trim(),
+            education,
+            experience,
+            skills,
+          },
+        };
+
         if (isEdit) {
           await apiClient.put(`/seeker/cvs/${existingCv.id}`, payload);
           toast.success('Đã cập nhật CV trực tuyến thành công.');
@@ -537,7 +702,11 @@ export function renderSeekerCvsPage({ appRoot, navigate }) {
         loadCvs();
       } catch (err) {
         if (err instanceof ApiError && err.errors) {
-          showFieldErrors(form, err.errors);
+          const normalizedErrors = {};
+          Object.entries(err.errors).forEach(([k, v]) => {
+            normalizedErrors[k.replace(/^content\./, '')] = v;
+          });
+          showFieldErrors(form, normalizedErrors);
         }
         if (alertEl) {
           alertEl.innerHTML = `<div class="form-alert form-alert-error">${icon('alertCircle', 'icon-sm')}<span>${esc(err?.message || 'Không thể lưu CV.')}</span></div>`;
@@ -772,7 +941,11 @@ export function renderSeekerCvsPage({ appRoot, navigate }) {
     }
   });
 
-  loadCvs();
+  loadCvs().then(() => {
+    if (!isDisposed && query?.get('action') === 'create') {
+      openOnlineCvModal(null);
+    }
+  });
 
   return () => {
     isDisposed = true;

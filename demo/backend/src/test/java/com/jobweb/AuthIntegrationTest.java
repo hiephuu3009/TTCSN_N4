@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jobweb.modules.notification.repository.NotificationRepository;
 import com.jobweb.modules.user.entity.EmployerProfile;
 import com.jobweb.modules.user.entity.Role;
+import com.jobweb.modules.user.entity.SeekerProfile;
 import com.jobweb.modules.user.entity.User;
 import com.jobweb.modules.user.entity.UserStatus;
 import com.jobweb.modules.user.entity.VerificationStatus;
@@ -22,6 +23,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Map;
 
@@ -58,6 +60,9 @@ class AuthIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @BeforeEach
     void cleanDb() {
@@ -364,5 +369,78 @@ class AuthIntegrationTest {
                                 "rememberMe", false
                         ))))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void authMeShouldReturnAvatarUrlForSeekerAndLogoUrlForEmployer() throws Exception {
+        transactionTemplate.executeWithoutResult(status -> {
+            User seeker = new User();
+            seeker.setUsername("avatar_seeker");
+            seeker.setEmail("avatar_seeker@demo.vn");
+            seeker.setPhone("0988111222");
+            seeker.setPasswordHash(passwordEncoder.encode("123456"));
+            seeker.setRole(Role.SEEKER);
+            seeker.setStatus(UserStatus.ACTIVE);
+            seeker = userRepository.save(seeker);
+
+            SeekerProfile sp = new SeekerProfile();
+            sp.setUser(seeker);
+            sp.setFullName("Nguyễn Avatar");
+            sp.setAvatarUrl("/uploads/avatars/seeker-demo.png");
+            seekerProfileRepository.save(sp);
+
+            User emp = new User();
+            emp.setUsername("avatar_emp");
+            emp.setEmail("avatar_emp@demo.vn");
+            emp.setPhone("0988111333");
+            emp.setPasswordHash(passwordEncoder.encode("123456"));
+            emp.setRole(Role.EMPLOYER);
+            emp.setStatus(UserStatus.ACTIVE);
+            emp = userRepository.save(emp);
+
+            EmployerProfile ep = new EmployerProfile();
+            ep.setUser(emp);
+            ep.setCompanyName("Logo Corp");
+            ep.setTaxCode("0108889991");
+            ep.setLogoUrl("/uploads/logos/emp-logo.webp");
+            ep.setVerificationStatus(VerificationStatus.VERIFIED);
+            employerProfileRepository.save(ep);
+        });
+
+        MvcResult seekerLogin = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "identifier", "avatar_seeker",
+                                "password", "123456"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.avatarUrl").value("/uploads/avatars/seeker-demo.png"))
+                .andReturn();
+
+        String seekerToken = objectMapper.readTree(seekerLogin.getResponse().getContentAsString())
+                .path("data").path("accessToken").asText();
+
+        mockMvc.perform(get("/api/v1/auth/me")
+                        .header("Authorization", "Bearer " + seekerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarUrl").value("/uploads/avatars/seeker-demo.png"));
+
+        MvcResult empLogin = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "identifier", "avatar_emp",
+                                "password", "123456"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.avatarUrl").value("/uploads/logos/emp-logo.webp"))
+                .andReturn();
+
+        String empToken = objectMapper.readTree(empLogin.getResponse().getContentAsString())
+                .path("data").path("accessToken").asText();
+
+        mockMvc.perform(get("/api/v1/auth/me")
+                        .header("Authorization", "Bearer " + empToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarUrl").value("/uploads/logos/emp-logo.webp"));
     }
 }

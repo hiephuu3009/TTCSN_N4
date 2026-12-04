@@ -12,6 +12,7 @@ import {
   showFieldErrors,
 } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
+import { t } from '../../core/i18n.js';
 import { AppModal } from '../../components/modal.js';
 import { toast } from '../../components/toast.js';
 
@@ -37,7 +38,7 @@ function setFormAlert(form, message, type = 'error') {
  */
 export function openLoginModal({ onSuccess, onSwitchToRegister } = {}) {
   const modal = new AppModal({
-    title: 'Đăng nhập JobWeb',
+    title: t('auth.loginTitle'),
     size: 'sm',
     closeOnBackdrop: false,
     content: `
@@ -46,14 +47,14 @@ export function openLoginModal({ onSuccess, onSwitchToRegister } = {}) {
 
         <div class="form-group">
           <label class="form-label" for="login-identifier">
-            Email, Số điện thoại hoặc Tên đăng nhập<span class="form-required">*</span>
+            ${esc(t('auth.loginIdentifierLabel'))}<span class="form-required">*</span>
           </label>
           <input
             id="login-identifier"
             name="identifier"
             type="text"
             class="form-control"
-            placeholder="Ví dụ: uv@demo.vn, 0900000003 hoặc uvdemo"
+            placeholder="${esc(t('auth.loginIdentifierPlaceholder'))}"
             autocomplete="username"
             required
           />
@@ -62,14 +63,14 @@ export function openLoginModal({ onSuccess, onSwitchToRegister } = {}) {
 
         <div class="form-group">
           <label class="form-label" for="login-password">
-            Mật khẩu<span class="form-required">*</span>
+            ${esc(t('auth.passwordLabel'))}<span class="form-required">*</span>
           </label>
           <input
             id="login-password"
             name="password"
             type="password"
             class="form-control"
-            placeholder="Nhập mật khẩu của bạn"
+            placeholder="${esc(t('auth.passwordLabel'))}"
             autocomplete="current-password"
             required
           />
@@ -79,18 +80,18 @@ export function openLoginModal({ onSuccess, onSwitchToRegister } = {}) {
         <div class="form-checkbox-row">
           <label class="form-checkbox">
             <input type="checkbox" name="rememberMe" checked />
-            <span>Ghi nhớ đăng nhập (7 ngày)</span>
+            <span>${esc(t('auth.rememberMe'))}</span>
           </label>
         </div>
 
         <button type="submit" class="btn btn-primary w-full" data-login-submit>
           ${icon('logIn', 'icon-sm')}
-          <span>Đăng nhập</span>
+          <span>${esc(t('auth.loginSubmit'))}</span>
         </button>
 
         <div class="auth-switch-hint">
-          Chưa có tài khoản?
-          <button type="button" class="auth-switch-link" data-switch-register>Đăng ký ngay</button>
+          ${esc(t('auth.noAccount'))}
+          <button type="button" class="auth-switch-link" data-switch-register>${esc(t('auth.registerNow'))}</button>
         </div>
       </form>
     `,
@@ -590,10 +591,29 @@ export async function performLogout(navigate) {
     // Still clear client session even if server is unreachable
   }
   clearSession();
-  toast.success('Đã đăng xuất phiên làm việc.');
+  toast.success(t('auth.logoutSuccess'));
   if (navigate) {
     navigate('/', { replace: true });
   }
+}
+
+/**
+ * Switch account: clear current session and immediately open the Login modal.
+ * @param {(path: string, opts?: object) => void} navigate
+ */
+export async function performSwitchAccount(navigate) {
+  try {
+    await apiClient.post('/auth/logout', null, { skipAuth: true });
+  } catch {
+    // Still clear client session even if server is unreachable
+  }
+  clearSession();
+  if (navigate) {
+    navigate('/', { replace: true });
+  }
+  openLoginModal({
+    onSuccess: (authedUser) => redirectAfterAuth(authedUser, navigate),
+  });
 }
 
 /**

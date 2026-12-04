@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { t } from './i18n.js';
 
 const ESC_MAP = {
   '&': '&amp;',
@@ -155,7 +156,7 @@ export function renderSkeleton(options = {}) {
  */
 export function renderEmptyState({
   iconName = 'inbox',
-  title = 'Chưa có dữ liệu',
+  title = t('common.noData'),
   description = '',
   ctaLabel = '',
   ctaAction = '',
@@ -184,11 +185,11 @@ export function renderEmptyState({
  * @returns {string}
  */
 export function renderErrorState({
-  title = 'Không thể tải dữ liệu',
-  message = 'Đã xảy ra lỗi kết nối máy chủ. Vui lòng thử lại.',
+  title = t('common.loadErrorTitle'),
+  message = t('common.loadErrorMsg'),
   retryAction = 'retry',
   retryAttr = '',
-  retryLabel = 'Thử lại',
+  retryLabel = t('common.retry'),
 } = {}) {
   const trimmedAttr = typeof retryAttr === 'string' ? retryAttr.trim() : '';
   const safeAttr = /^data-[a-z0-9-]+="[a-z0-9_-]+"$/i.test(trimmedAttr)
@@ -213,9 +214,9 @@ export function renderErrorState({
  * Toggle submit button loading state safely without losing original label.
  * @param {HTMLButtonElement | null} btn
  * @param {boolean} isLoading
- * @param {string} [loadingText='Đang xử lý...']
+ * @param {string} [loadingText]
  */
-export function setButtonLoading(btn, isLoading, loadingText = 'Đang xử lý...') {
+export function setButtonLoading(btn, isLoading, loadingText = t('common.processing')) {
   if (!btn) return;
   if (isLoading) {
     if (!btn.dataset.originalHtml) {

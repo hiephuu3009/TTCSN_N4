@@ -89,6 +89,11 @@ public class SecurityConfig {
                                 "/v3/api-docs/**"
                         ).permitAll()
                         .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/chatbot/message",
+                                "/api/v1/chatbot/stream"
+                        ).permitAll()
+                        .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/jobs",
                                 "/api/v1/jobs/**",

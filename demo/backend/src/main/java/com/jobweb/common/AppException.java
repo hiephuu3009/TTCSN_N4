@@ -54,4 +54,8 @@ public class AppException extends RuntimeException {
     public static AppException locked(String message) {
         return new AppException(HttpStatus.LOCKED, message);
     }
+
+    public static AppException tooManyRequests(String message) {
+        return new AppException(HttpStatus.TOO_MANY_REQUESTS, message);
+    }
 }

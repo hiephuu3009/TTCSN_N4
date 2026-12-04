@@ -416,6 +416,7 @@ export function renderEmployerCompanyPage({ appRoot, navigate }) {
         companyName: latest.companyName,
         fullName: latest.representative || latest.companyName,
         verificationStatus: latest.verificationStatus,
+        avatarUrl: latest.logoUrl,
       });
 
       if (oldTaxCode && oldTaxCode !== latest.taxCode) {

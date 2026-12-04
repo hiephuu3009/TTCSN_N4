@@ -11,69 +11,108 @@ import {
   showFieldErrors,
 } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
-import { renderDonutChart, renderMonthlyBarChart } from '../../components/charts.js';
+import { getLocale, t } from '../../core/i18n.js';
+import { renderDonutChart, renderMultiBarChart } from '../../components/charts.js';
 import { toast } from '../../components/toast.js';
 import { renderWorkspaceLayout } from '../../layouts/workspaceLayout.js';
 import { openChangePasswordModal, performLogout } from '../auth/authModals.js';
 
-export function renderAdminStatsPage({ appRoot, navigate }) {
+const TAB_KEYS = ['users', 'jobs', 'applications', 'conversion'];
+
+function getTabMeta(tabKey) {
+  const map = {
+    users: {
+      key: 'users',
+      label: t('adminStats.kpiUsers'),
+      catLabel: t('adminStats.catUsers'),
+      iconName: 'users',
+      iconCls: 'sv-ic-u',
+    },
+    jobs: {
+      key: 'jobs',
+      label: t('adminStats.kpiJobs'),
+      catLabel: t('adminStats.catJobs'),
+      iconName: 'briefcase',
+      iconCls: 'sv-ic-j',
+    },
+    applications: {
+      key: 'applications',
+      label: t('adminStats.kpiApps'),
+      catLabel: t('adminStats.catApplications'),
+      iconName: 'send',
+      iconCls: 'sv-ic-a',
+    },
+    conversion: {
+      key: 'conversion',
+      label: t('adminStats.kpiRates'),
+      catLabel: t('adminStats.catConversion'),
+      iconName: 'barChart',
+      iconCls: 'sv-ic-i',
+    },
+  };
+  return map[tabKey] || map.users;
+}
+
+export function renderAdminStatsPage({ appRoot, query, navigate }) {
+  const initialTab = query?.get('tab') || '';
+  let activeTab = TAB_KEYS.includes(initialTab) ? initialTab : '';
+  let activeCategory = activeTab || 'all';
+  let lastStats = null;
+
   const { mainEl, cleanup } = renderWorkspaceLayout(appRoot, {
     workspaceType: ROLES.ADMIN,
-    pageTitle: 'Thống kê Hệ thống',
+    pageTitle: t('adminStats.pageTitle'),
     activePath: '/admin/stats',
     onNavigate: (p) => navigate(p),
     onOpenChangePassword: () => openChangePasswordModal(),
     onLogout: () => performLogout(navigate),
     content: `
-      <section class="page-header">
-        <div>
-          <h1>Thống kê &amp; Phân tích Hệ thống</h1>
-          <p class="page-header-subtitle">
-            Theo dõi KPI tổng quan, tỷ lệ tiếp nhận &amp; phỏng vấn, xu hướng 12 tháng và xuất báo cáo CSV / PDF.
-          </p>
-        </div>
-        <div class="flex items-center gap-2 flex-wrap no-print">
-          <button type="button" class="btn btn-secondary btn-sm" data-stats-action="print">
-            ${icon('printer', 'icon-sm')}
-            <span>In PDF</span>
-          </button>
-          <button type="button" class="btn btn-primary btn-sm" data-stats-action="export-csv">
-            ${icon('download', 'icon-sm')}
-            <span>Xuất CSV (Excel)</span>
-          </button>
-        </div>
-      </section>
+      <div id="stats-page-header"></div>
 
       <div class="card mb-5 no-print">
         <div class="card-body">
           <form id="stats-filter-form" class="stats-filter-grid" novalidate>
             <div class="form-group" style="margin: 0;">
-              <label class="form-label" for="stats-period">Kỳ thống kê nhanh</label>
+              <label class="form-label" for="stats-period">${esc(t('adminStats.periodLabel'))}</label>
               <select id="stats-period" name="period" class="form-select">
-                <option value="7D">7 ngày gần nhất</option>
-                <option value="30D">30 ngày gần nhất</option>
-                <option value="90D">90 ngày gần nhất</option>
-                <option value="12M" selected>12 tháng gần nhất</option>
-                <option value="ALL">Toàn thời gian</option>
+                <option value="THIS_MONTH">${esc(t('adminStats.periodThisMonth'))}</option>
+                <option value="THIS_QUARTER">${esc(t('adminStats.periodThisQuarter'))}</option>
+                <option value="THIS_YEAR">${esc(t('adminStats.periodThisYear'))}</option>
+                <option value="LAST_YEAR">${esc(t('adminStats.periodLastYear'))}</option>
+                <option value="7D">${esc(t('adminStats.period7D'))}</option>
+                <option value="30D">${esc(t('adminStats.period30D'))}</option>
+                <option value="90D">${esc(t('adminStats.period90D'))}</option>
+                <option value="12M" selected>${esc(t('adminStats.period12M'))}</option>
+                <option value="ALL">${esc(t('adminStats.periodAll'))}</option>
               </select>
             </div>
             <div class="form-group" style="margin: 0;">
-              <label class="form-label" for="stats-from">Từ ngày (tùy chọn)</label>
+              <label class="form-label" for="stats-from">${esc(t('adminStats.fromDateLabel'))}</label>
               <input type="date" id="stats-from" name="fromDate" class="form-control" />
               <div class="form-error hidden" data-error-for="fromDate"></div>
             </div>
             <div class="form-group" style="margin: 0;">
-              <label class="form-label" for="stats-to">Đến ngày (tùy chọn)</label>
+              <label class="form-label" for="stats-to">${esc(t('adminStats.toDateLabel'))}</label>
               <input type="date" id="stats-to" name="toDate" class="form-control" />
               <div class="form-error hidden" data-error-for="toDate"></div>
             </div>
-            <div class="flex items-end gap-2">
+            <div class="form-group ${activeTab ? '' : 'hidden'}" id="stats-category-wrap" style="margin: 0;">
+              <label class="form-label" for="stats-category">${esc(t('adminStats.dataCategoryLabel'))}</label>
+              <select id="stats-category" name="category" class="form-select">
+                <option value="all">${esc(t('adminStats.catAll'))}</option>
+                <option value="users">${esc(t('adminStats.catUsers'))}</option>
+                <option value="jobs">${esc(t('adminStats.catJobs'))}</option>
+                <option value="applications">${esc(t('adminStats.catApplications'))}</option>
+                <option value="conversion">${esc(t('adminStats.catConversion'))}</option>
+              </select>
+            </div>
+            <div class="flex items-end gap-2 flex-wrap">
               <button type="submit" class="btn btn-primary btn-sm">
                 ${icon('filter', 'icon-sm')}
-                <span>Áp dụng</span>
+                <span>${esc(t('common.apply'))}</span>
               </button>
               <button type="button" class="btn btn-secondary btn-sm" data-stats-action="reset">
-                Đặt lại
+                ${esc(t('common.reset'))}
               </button>
             </div>
           </form>
@@ -86,11 +125,91 @@ export function renderAdminStatsPage({ appRoot, navigate }) {
     `,
   });
 
+  const headerWrap = $('#stats-page-header', mainEl);
   const form = $('#stats-filter-form', mainEl);
   const periodSelect = $('#stats-period', mainEl);
   const fromInput = $('#stats-from', mainEl);
   const toInput = $('#stats-to', mainEl);
+  const catWrap = $('#stats-category-wrap', mainEl);
+  const catSelect = $('#stats-category', mainEl);
   const bodyEl = $('#admin-stats-body', mainEl);
+
+  const renderPageHeader = () => {
+    if (!headerWrap) return;
+    if (activeTab) {
+      const meta = getTabMeta(activeTab);
+      headerWrap.innerHTML = `
+        <section class="page-header">
+          <div>
+            <h1>${esc(t('adminStats.detailHeading'))}</h1>
+            <p class="page-header-subtitle">
+              ${esc(t('adminStats.detailSub', { metric: meta.label }))}
+            </p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap no-print">
+            <button type="button" class="sv-back" data-stats-action="back-overview">
+              ${icon('arrowLeft', 'icon-sm')}
+              <span>${esc(t('adminStats.backToOverview'))}</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" data-stats-action="print">
+              ${icon('printer', 'icon-sm')}
+              <span>${esc(t('adminStats.printPdf'))}</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" data-stats-action="export-csv">
+              ${icon('download', 'icon-sm')}
+              <span>${esc(t('adminStats.exportCsv'))}</span>
+            </button>
+          </div>
+        </section>
+
+        <div class="sv-tab-pills no-print">
+          ${TAB_KEYS.map((key) => {
+            const tab = getTabMeta(key);
+            return `
+              <button
+                type="button"
+                class="sv-tab-pill ${key === activeTab ? 'is-active' : ''}"
+                data-stats-tab="${esc(key)}"
+              >
+                ${icon(tab.iconName, 'icon-sm')}
+                <span>${esc(tab.label)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else {
+      headerWrap.innerHTML = `
+        <section class="page-header">
+          <div>
+            <h1>${esc(t('adminStats.heading'))}</h1>
+            <p class="page-header-subtitle">
+              ${esc(t('adminStats.subtitle'))}
+            </p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap no-print">
+            <button type="button" class="btn btn-secondary btn-sm" data-stats-action="print">
+              ${icon('printer', 'icon-sm')}
+              <span>${esc(t('adminStats.printPdf'))}</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" data-stats-action="export-csv">
+              ${icon('download', 'icon-sm')}
+              <span>${esc(t('adminStats.exportCsv'))}</span>
+            </button>
+          </div>
+        </section>
+      `;
+    }
+  };
+
+  const syncFilterVisibility = () => {
+    if (catWrap) {
+      catWrap.classList.toggle('hidden', !activeTab);
+    }
+    if (catSelect) {
+      catSelect.value = activeTab ? activeCategory : 'all';
+    }
+  };
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -105,78 +224,249 @@ export function renderAdminStatsPage({ appRoot, navigate }) {
     return params;
   };
 
-  const renderStats = (data) => {
-    if (!bodyEl || !data) return;
-    const kpis = [
+  const renderOverviewMode = (data) => {
+    const detailed = Array.isArray(data.detailedMonthlySeries) ? data.detailedMonthlySeries : [];
+    const months =
+      detailed.length > 0
+        ? detailed.map((d) => d.month)
+        : (data.monthlySeries || []).map((m) => m.month);
+
+    const overviewSeries =
+      detailed.length > 0
+        ? [
+            { label: t('adminStats.seriesJobsPosted'), color: '#059669', values: detailed.map((d) => d.totalJobs) },
+            { label: t('adminStats.seriesAppsSubmitted'), color: '#1d4ed8', values: detailed.map((d) => d.totalApplications) },
+            { label: t('adminStats.seriesAppsInterview'), color: '#7c3aed', values: detailed.map((d) => d.interviewApplications) },
+          ]
+        : [
+            { label: t('adminStats.seriesJobsPosted'), color: '#059669', values: (data.monthlySeries || []).map((m) => m.jobs) },
+            { label: t('adminStats.seriesAppsSubmitted'), color: '#1d4ed8', values: (data.monthlySeries || []).map((m) => m.applications) },
+          ];
+
+    const activeJobPct = Math.min(100, Math.max(0, Number(data.activeJobRatePercent) || 0));
+    const interviewPct = Math.min(100, Math.max(0, Number(data.interviewRatePercent) || 0));
+    const avgAppVal = Number(data.avgApplicationsPerJob) || 0;
+    const avgAppBarPct = Math.min(100, Math.round(avgAppVal * 20));
+
+    const kpiCards = [
       {
-        label: 'Tổng người dùng mới',
+        tab: 'users',
+        label: t('adminStats.kpiUsers'),
         value: data.totalUsers,
-        sub: `${data.totalSeekers} Ứng viên · ${data.totalEmployers} NTD (${data.verifiedEmployers} xác minh)`,
+        sub: t('adminStats.kpiUsersSub', {
+          seekers: data.totalSeekers,
+          employers: data.totalEmployers,
+          verified: data.verifiedEmployers,
+        }),
         iconName: 'users',
+        iconCls: 'sv-ic-u',
       },
       {
-        label: 'Tổng tin tuyển dụng',
+        tab: 'jobs',
+        label: t('adminStats.kpiJobs'),
         value: data.totalJobs,
-        sub: `${data.approvedJobs} đang tuyển · ${data.pendingJobs} chờ duyệt`,
+        sub: t('adminStats.kpiJobsSub', {
+          approved: data.approvedJobs,
+          pending: data.pendingJobs,
+        }),
         iconName: 'briefcase',
+        iconCls: 'sv-ic-j',
       },
       {
-        label: 'Tổng hồ sơ ứng tuyển',
+        tab: 'applications',
+        label: t('adminStats.kpiApps'),
         value: data.totalApplications,
-        sub: `${data.acceptedApplications} phù hợp · ${data.interviewApplications} phỏng vấn`,
+        sub: t('adminStats.kpiAppsSub', {
+          accepted: data.acceptedApplications,
+          interview: data.interviewApplications,
+        }),
         iconName: 'send',
+        iconCls: 'sv-ic-a',
       },
       {
-        label: 'Tỷ lệ tiếp nhận / Phỏng vấn',
+        tab: 'conversion',
+        label: t('adminStats.kpiRates'),
         value: `${data.acceptRatePercent}% / ${data.interviewRatePercent}%`,
-        sub: `Khoảng: ${data.fromDate} → ${data.toDate}`,
+        sub: t('adminStats.kpiRatesSub', { from: data.fromDate, to: data.toDate }),
         iconName: 'barChart',
+        iconCls: 'sv-ic-i',
       },
     ];
 
-    bodyEl.innerHTML = `
-      <div class="stat-grid mb-5">
-        ${kpis
-          .map(
-            (k) => `
-          <div class="stat-card">
-            <div class="stat-card-head">
-              <span class="stat-card-label">${esc(k.label)}</span>
-              <span class="stat-card-icon">${icon(k.iconName, 'icon-sm')}</span>
+    return `
+      <section class="sv-ov-sec">
+        <div class="sv-sec-head">
+          <div>
+            <h2 class="sv-sec-title">${esc(t('adminStats.overviewTitle'))}</h2>
+            <p class="sv-sec-sub">${esc(t('adminStats.overviewSub', { from: data.fromDate, to: data.toDate }))}</p>
+          </div>
+        </div>
+
+        <div class="sv-kpi-strip">
+          <div class="sv-kpi">
+            <span class="sv-kpi-l">${esc(t('adminStats.activeJobRateLabel'))}</span>
+            <div class="sv-kpi-v">
+              <b>${esc(activeJobPct)}%</b>
+              <span class="text-xs text-muted">${esc(t('adminStats.activeJobRateSub', { active: data.activeOpenJobs ?? data.approvedJobs, total: data.totalJobs }))}</span>
             </div>
-            <div class="stat-card-value">${esc(k.value)}</div>
-            <div class="text-xs text-muted mt-1">${esc(k.sub)}</div>
+            <div class="sv-kpi-bar"><i style="width:${activeJobPct}%;background:#059669"></i></div>
           </div>
-        `
-          )
-          .join('')}
-      </div>
 
-      <div class="card mb-5">
-        <div class="card-body">
-          <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
-            <h3 style="margin: 0; font-size: 1rem;">Xu hướng Tin tuyển dụng &amp; Hồ sơ 12 tháng</h3>
-            <span class="text-xs text-muted">Đơn vị: số lượng bản ghi theo tháng</span>
+          <div class="sv-kpi">
+            <span class="sv-kpi-l">${esc(t('adminStats.interviewRateLabel'))}</span>
+            <div class="sv-kpi-v">
+              <b>${esc(interviewPct)}%</b>
+              <span class="text-xs text-muted">${esc(t('adminStats.interviewRateSub', { interview: data.interviewApplications, total: data.totalApplications }))}</span>
+            </div>
+            <div class="sv-kpi-bar"><i style="width:${interviewPct}%;background:#7c3aed"></i></div>
           </div>
-          ${renderMonthlyBarChart(data.monthlySeries)}
-        </div>
-      </div>
 
-      <div class="charts-donut-grid">
-        <div class="card">
-          <div class="card-body">
-            <h3 style="margin: 0 0 1rem; font-size: 1rem;">Cơ cấu Trạng thái Tin tuyển dụng</h3>
-            ${renderDonutChart(data.jobStatusBreakdown, { centerLabel: 'Tin tuyển dụng' })}
+          <div class="sv-kpi">
+            <span class="sv-kpi-l">${esc(t('adminStats.avgAppsLabel'))}</span>
+            <div class="sv-kpi-v">
+              <b>${esc(avgAppVal)}</b>
+              <span class="text-xs text-muted">${esc(t('adminStats.avgAppsSub'))}</span>
+            </div>
+            <div class="sv-kpi-bar"><i style="width:${avgAppBarPct}%;background:#1d4ed8"></i></div>
           </div>
         </div>
-        <div class="card">
-          <div class="card-body">
-            <h3 style="margin: 0 0 1rem; font-size: 1rem;">Cơ cấu Trạng thái Hồ sơ Ứng tuyển</h3>
-            ${renderDonutChart(data.applicationStatusBreakdown, { centerLabel: 'Hồ sơ' })}
+
+        <div class="sv-res">
+          <div class="sv-panel">
+            <h3 class="sv-panel-title">${esc(t('adminStats.monthlyActivityTitle'))}</h3>
+            ${renderMultiBarChart(months, overviewSeries, { ariaLabel: t('adminStats.monthlyActivityTitle') })}
           </div>
+
+          <div class="sv-panel">
+            <h3 class="sv-panel-title">${esc(t('adminStats.appBreakdownTitle'))}</h3>
+            ${renderDonutChart(data.applicationStatusBreakdown, { centerLabel: t('adminStats.appBreakdownCenter') })}
+          </div>
+        </div>
+      </section>
+
+      <section class="sv-detail-sec">
+        <div class="sv-sec-head">
+          <div>
+            <h2 class="sv-sec-title">${esc(t('adminStats.detailSectionTitle'))}</h2>
+            <p class="sv-sec-sub">${esc(t('adminStats.detailSectionSub'))}</p>
+          </div>
+        </div>
+
+        <div class="sv-grid-4">
+          ${kpiCards
+            .map(
+              (card) => `
+            <div
+              class="sv-card"
+              role="button"
+              tabindex="0"
+              data-open-stat-tab="${esc(card.tab)}"
+            >
+              <div class="sv-card-top">
+                <span class="sv-ic ${esc(card.iconCls)}">${icon(card.iconName, 'icon-sm')}</span>
+                <span class="sv-more">${esc(t('adminStats.viewDetailHint'))}</span>
+              </div>
+              <div class="sv-l">${esc(card.label)}</div>
+              <div class="sv-n">${esc(card.value)}</div>
+              <div class="sv-sub">${esc(card.sub)}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </section>
+    `;
+  };
+
+  const renderDetailMode = (data) => {
+    const detailed = Array.isArray(data.detailedMonthlySeries) ? data.detailedMonthlySeries : [];
+    const months =
+      detailed.length > 0
+        ? detailed.map((d) => d.month)
+        : (data.monthlySeries || []).map((m) => m.month);
+    const mode = activeCategory === 'all' ? activeTab : activeCategory;
+
+    let barTitle = '';
+    let barSeries = [];
+    let pieTitle = '';
+    let pieSlices = [];
+    let pieCenter = '';
+
+    if (mode === 'jobs') {
+      barTitle = t('adminStats.tabJobsBarTitle');
+      barSeries = [
+        { label: t('adminStats.seriesJobsPosted'), color: '#1d4ed8', values: detailed.map((d) => d.totalJobs) },
+        { label: t('adminStats.seriesJobsApproved'), color: '#059669', values: detailed.map((d) => d.approvedJobs) },
+      ];
+      pieTitle = t('adminStats.tabJobsPieTitle');
+      pieSlices = data.jobStatusBreakdown || [];
+      pieCenter = t('adminStats.jobBreakdownCenter');
+    } else if (mode === 'applications') {
+      barTitle = t('adminStats.tabAppsBarTitle');
+      barSeries = [
+        { label: t('adminStats.seriesAppsSubmitted'), color: '#1d4ed8', values: detailed.map((d) => d.totalApplications) },
+        { label: t('adminStats.seriesAppsAccepted'), color: '#059669', values: detailed.map((d) => d.acceptedApplications) },
+        { label: t('adminStats.seriesAppsInterview'), color: '#7c3aed', values: detailed.map((d) => d.interviewApplications) },
+      ];
+      pieTitle = t('adminStats.tabAppsPieTitle');
+      pieSlices = data.applicationStatusBreakdown || [];
+      pieCenter = t('adminStats.appBreakdownCenter');
+    } else if (mode === 'conversion') {
+      barTitle = t('adminStats.tabConvBarTitle');
+      barSeries = [
+        { label: t('adminStats.seriesAppsSubmitted'), color: '#64748b', values: detailed.map((d) => d.totalApplications) },
+        { label: t('adminStats.seriesAppsAccepted'), color: '#059669', values: detailed.map((d) => d.acceptedApplications) },
+        { label: t('adminStats.seriesAppsInterview'), color: '#7c3aed', values: detailed.map((d) => d.interviewApplications) },
+      ];
+      pieTitle = t('adminStats.tabConvPieTitle');
+      pieSlices = data.applicationStatusBreakdown || [];
+      pieCenter = `${data.acceptRatePercent}%`;
+    } else {
+      barTitle = t('adminStats.tabUsersBarTitle');
+      barSeries = [
+        { label: t('adminStats.seriesSeekers'), color: '#1d4ed8', values: detailed.map((d) => d.seekers) },
+        { label: t('adminStats.seriesEmployers'), color: '#0f766e', values: detailed.map((d) => d.employers) },
+      ];
+      pieTitle = t('adminStats.tabUsersPieTitle');
+      pieSlices = data.userRoleBreakdown || [];
+      pieCenter = t('adminStats.tabUsersPieCenter');
+    }
+
+    return `
+      <div class="sv-res">
+        <div class="sv-panel">
+          <h3 class="sv-panel-title">${esc(barTitle)} (${esc(data.fromDate)} → ${esc(data.toDate)})</h3>
+          ${renderMultiBarChart(months, barSeries, { ariaLabel: barTitle })}
+        </div>
+
+        <div class="sv-panel">
+          <h3 class="sv-panel-title">${esc(pieTitle)}</h3>
+          ${renderDonutChart(pieSlices, { centerLabel: pieCenter })}
         </div>
       </div>
     `;
+  };
+
+  const renderStats = (data) => {
+    if (!bodyEl || !data) return;
+    lastStats = data;
+    bodyEl.innerHTML = activeTab ? renderDetailMode(data) : renderOverviewMode(data);
+  };
+
+  const openTab = (tabKey) => {
+    activeTab = TAB_KEYS.includes(tabKey) ? tabKey : '';
+    activeCategory = activeTab || 'all';
+    renderPageHeader();
+    syncFilterVisibility();
+    const targetUrl = activeTab ? `/admin/stats?tab=${encodeURIComponent(activeTab)}` : '/admin/stats';
+    if (window.location.hash !== `#${targetUrl}`) {
+      navigate(targetUrl);
+    }
+    if (lastStats) {
+      renderStats(lastStats);
+    } else {
+      loadStats();
+    }
   };
 
   const loadStats = async () => {
@@ -185,8 +475,8 @@ export function renderAdminStatsPage({ appRoot, navigate }) {
     const toVal = toInput?.value?.trim() || '';
     if (fromVal && toVal && fromVal > toVal) {
       showFieldErrors(form, {
-        fromDate: 'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
-        toDate: 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.',
+        fromDate: t('adminStats.invalidFromDate'),
+        toDate: t('adminStats.invalidToDate'),
       });
       return;
     }
@@ -202,8 +492,8 @@ export function renderAdminStatsPage({ appRoot, navigate }) {
       }
       if (bodyEl) {
         bodyEl.innerHTML = renderErrorState({
-          title: 'Không thể tải dữ liệu thống kê',
-          message: err?.message || 'Vui lòng thử lại sau.',
+          title: t('adminStats.loadErrorTitle'),
+          message: err?.message || t('common.loadErrorMsg'),
           retryAttr: 'data-stats-action="retry"',
         });
       }
@@ -211,17 +501,19 @@ export function renderAdminStatsPage({ appRoot, navigate }) {
   };
 
   const exportCsv = async (btn) => {
-    setButtonLoading(btn, true, 'Đang xuất...');
+    setButtonLoading(btn, true, t('common.exporting'));
     try {
       const q = buildQueryParams().toString();
       const token = getAuthState().accessToken;
+      const headers = { 'Accept-Language': getLocale() };
+      if (token) headers.Authorization = `Bearer ${token}`;
       const res = await fetch(`/api/v1/admin/stats/export${q ? `?${q}` : ''}`, {
         method: 'GET',
         credentials: 'include',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers,
       });
       if (!res.ok) {
-        throw new Error('Không thể xuất tệp CSV thống kê.');
+        throw new Error(t('adminStats.exportError'));
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -232,9 +524,9 @@ export function renderAdminStatsPage({ appRoot, navigate }) {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success('Đã tải xuống báo cáo CSV chuẩn UTF-8 cho Excel.');
+      toast.success(t('adminStats.exportSuccess'));
     } catch (err) {
-      toast.error(err?.message || 'Xuất CSV thất bại.');
+      toast.error(err?.message || t('adminStats.exportError'));
     } finally {
       setButtonLoading(btn, false);
     }
@@ -242,6 +534,7 @@ export function renderAdminStatsPage({ appRoot, navigate }) {
 
   const onSubmit = (e) => {
     e.preventDefault();
+    if (catSelect) activeCategory = catSelect.value || 'all';
     loadStats();
   };
 
@@ -251,10 +544,30 @@ export function renderAdminStatsPage({ appRoot, navigate }) {
     loadStats();
   };
 
+  const onCategoryChange = () => {
+    activeCategory = catSelect?.value || 'all';
+    if (lastStats && activeTab) {
+      renderStats(lastStats);
+    }
+  };
+
+  const onCardKeyDown = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const card = e.target instanceof Element ? e.target.closest('[data-open-stat-tab]') : null;
+    if (!card) return;
+    e.preventDefault();
+    openTab(card.getAttribute('data-open-stat-tab') || '');
+  };
+
+  renderPageHeader();
+  syncFilterVisibility();
+
   form?.addEventListener('submit', onSubmit);
   periodSelect?.addEventListener('change', onPeriodChange);
+  catSelect?.addEventListener('change', onCategoryChange);
+  mainEl.addEventListener('keydown', onCardKeyDown);
 
-  const unbind = delegate(mainEl, 'click', '[data-stats-action]', (_, btn) => {
+  const unbindActions = delegate(mainEl, 'click', '[data-stats-action]', (_, btn) => {
     const action = btn.getAttribute('data-stats-action');
     if (action === 'retry') {
       loadStats();
@@ -262,12 +575,24 @@ export function renderAdminStatsPage({ appRoot, navigate }) {
       if (periodSelect) periodSelect.value = '12M';
       if (fromInput) fromInput.value = '';
       if (toInput) toInput.value = '';
+      activeCategory = activeTab || 'all';
+      if (catSelect) catSelect.value = activeCategory;
       loadStats();
     } else if (action === 'print') {
       window.print();
     } else if (action === 'export-csv') {
       exportCsv(btn instanceof HTMLButtonElement ? btn : null);
+    } else if (action === 'back-overview') {
+      openTab('');
     }
+  });
+
+  const unbindCardClick = delegate(mainEl, 'click', '[data-open-stat-tab]', (_, el) => {
+    openTab(el.getAttribute('data-open-stat-tab') || '');
+  });
+
+  const unbindTabPill = delegate(mainEl, 'click', '[data-stats-tab]', (_, el) => {
+    openTab(el.getAttribute('data-stats-tab') || '');
   });
 
   loadStats();
@@ -275,7 +600,11 @@ export function renderAdminStatsPage({ appRoot, navigate }) {
   return () => {
     form?.removeEventListener('submit', onSubmit);
     periodSelect?.removeEventListener('change', onPeriodChange);
-    unbind();
+    catSelect?.removeEventListener('change', onCategoryChange);
+    mainEl.removeEventListener('keydown', onCardKeyDown);
+    unbindActions();
+    unbindCardClick();
+    unbindTabPill();
     cleanup();
   };
 }

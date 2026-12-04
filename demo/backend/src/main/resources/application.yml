@@ -47,6 +47,24 @@ app:
     upload-dir: ${UPLOAD_DIR:./uploads}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*,http://26.*:*,http://192.168.*:*,http://10.*:*,https://*.trycloudflare.com}
+  gemini:
+    enabled: ${GEMINI_ENABLED:true}
+    api-key: ${GEMINI_API_KEY:}
+    base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+    primary-model: ${GEMINI_PRIMARY_MODEL:gemini-3.5-flash-lite}
+    reasoning-model: ${GEMINI_REASONING_MODEL:gemini-3.8-flash}
+    fallback-model: ${GEMINI_FALLBACK_MODEL:gemini-2.5-flash-lite}
+    connect-timeout-ms: ${GEMINI_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${GEMINI_READ_TIMEOUT_MS:12000}
+    max-output-tokens: ${GEMINI_MAX_OUTPUT_TOKENS:768}
+    temperature: ${GEMINI_TEMPERATURE:0.2}
+    max-tool-rounds: ${GEMINI_MAX_TOOL_ROUNDS:2}
+    history-window: ${GEMINI_HISTORY_WINDOW:8}
+    rate-limit:
+      guest-per-minute: ${CHATBOT_RATE_GUEST_PER_MIN:10}
+      guest-per-hour: ${CHATBOT_RATE_GUEST_PER_HOUR:40}
+      user-per-minute: ${CHATBOT_RATE_USER_PER_MIN:20}
+      user-per-hour: ${CHATBOT_RATE_USER_PER_HOUR:120}
 
 springdoc:
   api-docs:

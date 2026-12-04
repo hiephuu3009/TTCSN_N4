@@ -22,13 +22,30 @@ public record AdminStatsResponse(
         double interviewRatePercent,
         List<MonthlyMetricPoint> monthlySeries,
         List<StatusSlice> jobStatusBreakdown,
-        List<StatusSlice> applicationStatusBreakdown
+        List<StatusSlice> applicationStatusBreakdown,
+        long activeOpenJobs,
+        double activeJobRatePercent,
+        double avgApplicationsPerJob,
+        List<DetailedMonthlyPoint> detailedMonthlySeries,
+        List<StatusSlice> userRoleBreakdown
 ) {
     public record MonthlyMetricPoint(
             String month,
             long jobs,
             long applications,
             long users
+    ) {
+    }
+
+    public record DetailedMonthlyPoint(
+            String month,
+            long seekers,
+            long employers,
+            long totalJobs,
+            long approvedJobs,
+            long totalApplications,
+            long acceptedApplications,
+            long interviewApplications
     ) {
     }
 

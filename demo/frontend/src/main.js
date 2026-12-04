@@ -3,9 +3,11 @@ import './styles/base.css';
 import './styles/layouts.css';
 import './styles/components.css';
 import './styles/cv-templates.css';
+import './styles/chatbot.css';
 
 import { $, delegate, esc, renderEmptyState } from './core/dom.js';
 import { icon } from './core/icons.js';
+import { subscribeLocale, t } from './core/i18n.js';
 import { bootstrapAuth, getAuthState, ROLES } from './core/authStore.js';
 import { createRouter } from './core/router.js';
 import { toast } from './components/toast.js';
@@ -34,6 +36,9 @@ import { renderAdminStatsPage } from './pages/admin/statsPage.js';
 import { renderAdminLogsPage } from './pages/admin/logsPage.js';
 import { renderTrashPage } from './pages/admin/trashPage.js';
 import { renderHomePage } from './pages/public/homePage.js';
+import { openJobDetailModal } from './pages/public/jobDetailModal.js';
+import { openCompanyModal } from './pages/public/companyModal.js';
+import { mountChatbotWidget } from './components/chatbotWidget.js';
 
 const appRoot = $('#app');
 
@@ -345,10 +350,10 @@ const router = createRouter({
   ],
   onForbidden: ({ role, navigate }) => {
     if (role === ROLES.GUEST) {
-      toast.warning('Vui lòng đăng nhập để truy cập khu vực này.');
+      toast.warning(t('nav.forbiddenGuest'));
       openLoginModal({ onSuccess: (user) => redirectAfterAuth(user, navigate) });
     } else {
-      toast.warning('Bạn không có quyền truy cập khu vực này.');
+      toast.warning(t('nav.forbiddenRole'));
     }
   },
   onNotFound: ({ navigate }) => {
@@ -356,7 +361,25 @@ const router = createRouter({
   },
 });
 
+subscribeLocale(() => {
+  router.resolve();
+});
+
 (async function initApp() {
   await bootstrapAuth();
   router.start();
+  mountChatbotWidget({
+    onNavigate: (targetPath) => router.navigate(targetPath),
+    onOpenJobDetail: (jobId) =>
+      openJobDetailModal(jobId, {
+        onNavigate: (targetPath) => router.navigate(targetPath),
+        onOpenCompany: (companyId) =>
+          openCompanyModal(companyId, {
+            onOpenJob: (nextJobId) =>
+              openJobDetailModal(nextJobId, {
+                onNavigate: (targetPath) => router.navigate(targetPath),
+              }),
+          }),
+      }),
+  });
 })();

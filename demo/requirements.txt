@@ -81,6 +81,27 @@ Copy link `https://...trycloudflare.com` hiển thị trên màn hình để g�
   JWT_COOKIE_SECURE    = false (đặt `true` khi chạy trên domain HTTPS cố định)
   UPLOAD_DIR           = ./uploads
   CORS_ALLOWED_ORIGINS = http://localhost:*,http://127.0.0.1:*,http://26.*:*,http://192.168.*:*,http://10.*:*,https://*.trycloudflare.com
+  GEMINI_ENABLED       = true
+  GEMINI_API_KEY       = <API Key lấy tại https://aistudio.google.com/apikey>
+  GEMINI_PRIMARY_MODEL = gemini-3.5-flash-lite
+  GEMINI_REASONING_MODEL = gemini-3.8-flash
+  GEMINI_FALLBACK_MODEL  = gemini-2.5-flash-lite
+
+--------------------------------------------------------------------------------
+6.1. HƯỚNG DẪN NHẬP GEMINI API KEY CHO TRỢ LÝ TÌM VIỆC AI (CHATBOT)
+--------------------------------------------------------------------------------
+Cách 1 — Biến môi trường PowerShell (khuyến nghị, không lộ key lên Git):
+  $env:GEMINI_API_KEY="AIzaSy_KEY_CUA_BAN"
+  cd backend
+  java -jar target/jobweb-backend-0.1.0-SNAPSHOT.jar
+  (Để lưu cố định trên Windows: `setx GEMINI_API_KEY "AIzaSy_KEY_CUA_BAN"`, sau đó mở lại terminal.)
+
+Cách 2 — Truyền trực tiếp qua tham số dòng lệnh khi chạy JAR:
+  java -jar target/jobweb-backend-0.1.0-SNAPSHOT.jar --app.gemini.api-key=AIzaSy_KEY_CUA_BAN
+
+Cách 3 — Trong IDE (IntelliJ / VS Code):
+  Thêm `GEMINI_API_KEY=AIzaSy_KEY_CUA_BAN` vào Run Configuration -> Environment variables.
+  (Không commit key thật vào `application.yml`. Nếu chưa nhập key, Chatbot vẫn hoạt động ở chế độ `local-fallback` tra cứu trực tiếp CSDL MySQL.)
 
 --------------------------------------------------------------------------------
 7. TÀI KHOẢN DEMO MẶC ĐỊNH (SEED V2 — MẬT KHẨU CHUNG: 123456)
@@ -92,5 +113,5 @@ Copy link `https://...trycloudflare.com` hiển thị trên màn hình để g�
 --------------------------------------------------------------------------------
 8. KIỂM THỬ TỰ ĐỘNG (VERIFICATION)
 --------------------------------------------------------------------------------
-  cd backend && mvn test        # 39/39 Integration & E2E Tests
-  cd frontend && npm run build  # Build Production Frontend
+  cd backend && mvn test        # 56/56 Integration & E2E Tests
+  cd frontend && npm run build  # Build Production Frontend (50 modules)

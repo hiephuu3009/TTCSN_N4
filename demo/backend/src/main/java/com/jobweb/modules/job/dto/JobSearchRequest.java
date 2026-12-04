@@ -19,6 +19,9 @@ public record JobSearchRequest(
         @Positive(message = "Ngành nghề không hợp lệ.")
         Long industryId,
 
+        @Size(max = 120, message = "Tên ngành nghề không hợp lệ.")
+        String industry,
+
         @Size(max = 60, message = "Hình thức làm việc không hợp lệ.")
         String workType,
 
@@ -30,6 +33,9 @@ public record JobSearchRequest(
                 message = "Khoảng lương không hợp lệ."
         )
         String salaryRange,
+
+        @Size(max = 60, message = "Mức lương tìm kiếm tối đa 60 ký tự.")
+        String salaryText,
 
         @Size(max = 60, message = "Cấp bậc không hợp lệ.")
         String level,

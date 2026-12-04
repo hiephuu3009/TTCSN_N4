@@ -1,5 +1,6 @@
 import { esc, renderEmptyState, renderErrorState, renderSkeleton } from '../core/dom.js';
 import { icon } from '../core/icons.js';
+import { t } from '../core/i18n.js';
 
 /**
  * Render Pagination bar HTML.
@@ -9,7 +10,7 @@ import { icon } from '../core/icons.js';
 export function renderPagination(meta) {
   if (!meta || meta.totalPages <= 1) {
     return meta && typeof meta.totalElements === 'number'
-      ? `<div class="table-footer"><span class="text-sm text-muted">Tổng cộng <strong>${esc(meta.totalElements)}</strong> bản ghi</span></div>`
+      ? `<div class="table-footer"><span class="text-sm text-muted">${esc(t('common.totalRecords', { total: meta.totalElements }))}</span></div>`
       : '';
   }
 
@@ -30,15 +31,15 @@ export function renderPagination(meta) {
   return `
     <div class="table-footer">
       <span class="text-sm text-muted">
-        Hiển thị <strong>${start}–${end}</strong> trên <strong>${esc(totalElements)}</strong> bản ghi
+        ${esc(t('common.showingRecords', { start, end, total: totalElements }))}
       </span>
-      <nav class="pagination" aria-label="Phân trang">
+      <nav class="pagination" aria-label="${esc(t('common.paginationAria'))}">
         <button
           type="button"
           class="page-btn"
           data-page="${page - 1}"
           ${page <= 0 ? 'disabled' : ''}
-          aria-label="Trang trước"
+          aria-label="${esc(t('common.prevPage'))}"
         >
           ${icon('chevronLeft', 'icon-sm')}
         </button>
@@ -61,7 +62,7 @@ export function renderPagination(meta) {
           class="page-btn"
           data-page="${page + 1}"
           ${page >= totalPages - 1 ? 'disabled' : ''}
-          aria-label="Trang tiếp"
+          aria-label="${esc(t('common.nextPage'))}"
         >
           ${icon('chevronRight', 'icon-sm')}
         </button>
@@ -102,8 +103,8 @@ export function renderDataTable(targetOrConfig = {}, maybeConfig) {
 
   const resolvedEmpty = {
     iconName: empty.iconName || emptyIconName || 'inbox',
-    title: empty.title || emptyTitle || 'Không có dữ liệu phù hợp',
-    description: empty.description || emptyDescription || 'Thử thay đổi bộ lọc hoặc thêm mới dữ liệu.',
+    title: empty.title || emptyTitle || t('common.emptyTableTitle'),
+    description: empty.description || emptyDescription || t('common.emptyTableDesc'),
     ctaLabel: empty.ctaLabel || emptyCtaLabel || '',
     ctaAction: empty.ctaAction || emptyCtaAction || '',
   };

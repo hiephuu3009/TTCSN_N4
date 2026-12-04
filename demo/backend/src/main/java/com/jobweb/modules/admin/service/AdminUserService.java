@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -118,6 +119,7 @@ public class AdminUserService {
         User user = requireActiveUser(userId);
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         String phone = request.phone().trim();
+        String normalizedGender = user.getRole() == Role.EMPLOYER ? null : normalizeGender(request.gender());
 
         if (userRepository.existsByEmailIgnoreCaseAndIdNot(email, userId)) {
             throw AppException.conflict("Email đã được sử dụng bởi tài khoản khác.");
@@ -128,6 +130,8 @@ public class AdminUserService {
 
         user.setEmail(email);
         user.setPhone(phone);
+        user.setDob(request.dob());
+        user.setGender(normalizedGender);
         user = userRepository.save(user);
 
         SeekerProfile sp = null;
@@ -138,6 +142,8 @@ public class AdminUserService {
                 if (StringUtils.hasText(request.fullName())) {
                     sp.setFullName(request.fullName().trim());
                 }
+                sp.setDob(request.dob());
+                sp.setGender(normalizedGender);
                 if (request.address() != null) {
                     sp.setAddress(request.address().trim());
                 }
@@ -341,6 +347,26 @@ public class AdminUserService {
         }
     }
 
+    private String normalizeGender(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if ("nam".equalsIgnoreCase(trimmed) || "male".equalsIgnoreCase(trimmed)) {
+            return "Nam";
+        }
+        if ("nữ".equalsIgnoreCase(trimmed) || "nu".equalsIgnoreCase(trimmed) || "female".equalsIgnoreCase(trimmed)) {
+            return "Nữ";
+        }
+        if ("khác".equalsIgnoreCase(trimmed) || "khac".equalsIgnoreCase(trimmed) || "other".equalsIgnoreCase(trimmed)) {
+            return "Khác";
+        }
+        throw AppException.badRequest(
+                "Giới tính chỉ chấp nhận Nam, Nữ hoặc Khác.",
+                Map.of("gender", "Giới tính chỉ chấp nhận Nam, Nữ hoặc Khác.")
+        );
+    }
+
     private AdminUserResponse toResponse(User user, SeekerProfile sp, EmployerProfile ep, boolean includeCounts) {
         long jobsCount = includeCounts && user.getRole() == Role.EMPLOYER
                 ? jobRepository.countByEmployerIdAndDeletedAtIsNull(user.getId()) : 0L;
@@ -352,11 +378,18 @@ public class AdminUserService {
         long cvsCount = includeCounts && user.getRole() == Role.SEEKER
                 ? cvRepository.countBySeekerIdAndDeletedAtIsNull(user.getId()) : 0L;
 
+        LocalDate effectiveDob = (sp != null && sp.getDob() != null) ? sp.getDob() : user.getDob();
+        String effectiveGender = user.getRole() == Role.EMPLOYER
+                ? null
+                : ((sp != null && StringUtils.hasText(sp.getGender())) ? sp.getGender() : user.getGender());
+
         return new AdminUserResponse(
                 user.getId(),
                 user.getUsername(),
                 user.getEmail(),
                 user.getPhone(),
+                effectiveDob,
+                effectiveGender,
                 user.getRole().name(),
                 user.getStatus().name(),
                 sp != null ? sp.getFullName() : null,

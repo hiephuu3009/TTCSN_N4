@@ -1,5 +1,6 @@
 import { esc, clearFieldErrors, showFieldErrors } from '../core/dom.js';
 import { icon } from '../core/icons.js';
+import { t } from '../core/i18n.js';
 
 const activeModals = [];
 
@@ -76,7 +77,7 @@ export class AppModal {
       <div class="modal-dialog ${sizeClass}">
         <div class="modal-header">
           <h3 class="modal-title">${esc(this.title)}</h3>
-          <button type="button" class="btn btn-ghost btn-icon" data-modal-close aria-label="Đóng hộp thoại">
+          <button type="button" class="btn btn-ghost btn-icon" data-modal-close aria-label="${esc(t('common.closeDialog'))}">
             ${icon('x')}
           </button>
         </div>
@@ -148,10 +149,10 @@ export class AppModal {
  * @returns {Promise<boolean>}
  */
 export function confirmDialog({
-  title = 'Xác nhận thao tác',
-  message = 'Bạn có chắc chắn muốn tiếp tục?',
-  confirmLabel = 'Xác nhận',
-  cancelLabel = 'Hủy',
+  title = t('common.confirmTitle'),
+  message = t('common.confirmMessage'),
+  confirmLabel = t('common.confirm'),
+  cancelLabel = t('common.cancel'),
   variant = 'primary',
 } = {}) {
   return new Promise((resolve) => {
@@ -200,11 +201,11 @@ export function confirmDialog({
  * @returns {Promise<string | null>}
  */
 export function reasonModal({
-  title = 'Nhập lý do thực hiện',
-  description = 'Vui lòng cung cấp lý do rõ ràng. Thông tin này sẽ được lưu vào nhật ký hệ thống.',
-  label = 'Lý do',
-  placeholder = 'Nhập lý do chi tiết...',
-  confirmLabel = 'Xác nhận',
+  title = t('common.reasonTitle'),
+  description = t('common.reasonDescription'),
+  label = t('common.reasonLabel'),
+  placeholder = t('common.reasonPlaceholder'),
+  confirmLabel = t('common.confirm'),
   minLength = 5,
   variant = 'danger',
 } = {}) {
@@ -239,7 +240,7 @@ export function reasonModal({
         </form>
       `,
       footer: `
-        <button type="button" class="btn btn-secondary" data-reason-cancel>Hủy</button>
+        <button type="button" class="btn btn-secondary" data-reason-cancel>${esc(t('common.cancel'))}</button>
         <button type="button" class="btn ${btnClass}" data-reason-submit>${esc(confirmLabel)}</button>
       `,
       onClose: () => finish(null),
@@ -256,12 +257,12 @@ export function reasonModal({
       clearFieldErrors(form);
 
       if (!value) {
-        showFieldErrors(form, { reason: 'Vui lòng nhập lý do trước khi xác nhận.' });
+        showFieldErrors(form, { reason: t('common.reasonRequired') });
         textarea.focus();
         return;
       }
       if (value.length < minLength) {
-        showFieldErrors(form, { reason: `Lý do cần tối thiểu ${minLength} ký tự.` });
+        showFieldErrors(form, { reason: t('common.reasonMinLength', { min: minLength }) });
         textarea.focus();
         return;
       }

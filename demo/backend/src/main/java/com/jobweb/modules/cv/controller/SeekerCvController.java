@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/seeker/cvs")
@@ -78,6 +79,16 @@ public class SeekerCvController {
     ) {
         CvResponse updated = cvService.updateOnlineCv(principal.getId(), id, request);
         return ResponseEntity.ok(ApiResponse.ok(updated, "Cập nhật CV thành công."));
+    }
+
+    @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Tải lên ảnh đại diện cho CV trực tuyến (JPG/PNG/WebP ≤ 3MB, kiểm tra Magic Bytes)")
+    public ResponseEntity<ApiResponse<Map<String, String>>> uploadCvAvatar(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestPart("file") MultipartFile file
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(cvService.uploadCvAvatar(principal.getId(), file), "Tải ảnh đại diện CV thành công."));
     }
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

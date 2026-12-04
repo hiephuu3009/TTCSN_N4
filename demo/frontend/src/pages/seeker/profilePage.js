@@ -11,6 +11,7 @@ import {
   showFieldErrors,
 } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
+import { t } from '../../core/i18n.js';
 import { toast } from '../../components/toast.js';
 import { renderPortalLayout } from '../../layouts/portalLayout.js';
 import { openChangePasswordModal, performLogout } from '../auth/authModals.js';
@@ -50,14 +51,14 @@ export function renderSeekerProfilePage({ appRoot, navigate }) {
     content: `
       <section class="page-header">
         <div>
-          <h1>Hồ sơ cá nhân</h1>
+          <h1>${esc(t('profile.pageTitle'))}</h1>
           <p class="page-header-subtitle">
-            Cập nhật thông tin liên hệ, ảnh đại diện và tóm tắt học vấn, kinh nghiệm của bạn.
+            ${esc(t('profile.pageSubtitle'))}
           </p>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" data-profile-action="change-password">
           ${icon('key', 'icon-sm')}
-          <span>Đổi mật khẩu</span>
+          <span>${esc(t('nav.changePassword'))}</span>
         </button>
       </section>
 
@@ -332,6 +333,7 @@ export function renderSeekerProfilePage({ appRoot, navigate }) {
         fullName: latest.fullName,
         email: latest.email,
         phone: latest.phone,
+        avatarUrl: latest.avatarUrl,
       });
       toast.success('Cập nhật hồ sơ cá nhân thành công.');
       renderForm();

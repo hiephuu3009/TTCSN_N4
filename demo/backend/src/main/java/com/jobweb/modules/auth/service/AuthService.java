@@ -329,17 +329,23 @@ public class AuthService {
         String fullName = null;
         String companyName = null;
         String verificationStatus = null;
+        String avatarUrl = null;
 
         if (user.getRole() == Role.SEEKER) {
-            fullName = seekerProfileRepository.findById(user.getId())
-                    .map(SeekerProfile::getFullName)
-                    .orElse(user.getUsername());
+            SeekerProfile sp = seekerProfileRepository.findById(user.getId()).orElse(null);
+            if (sp != null) {
+                fullName = sp.getFullName();
+                avatarUrl = sp.getAvatarUrl();
+            } else {
+                fullName = user.getUsername();
+            }
         } else if (user.getRole() == Role.EMPLOYER) {
             EmployerProfile emp = employerProfileRepository.findById(user.getId()).orElse(null);
             if (emp != null) {
                 companyName = emp.getCompanyName();
                 fullName = StringUtils.hasText(emp.getRepresentative()) ? emp.getRepresentative() : emp.getCompanyName();
                 verificationStatus = emp.getVerificationStatus().name();
+                avatarUrl = emp.getLogoUrl();
             } else {
                 fullName = user.getUsername();
             }
@@ -356,7 +362,8 @@ public class AuthService {
                 user.getStatus().name(),
                 fullName,
                 companyName,
-                verificationStatus
+                verificationStatus,
+                avatarUrl
         );
     }
 }

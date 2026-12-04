@@ -12,6 +12,7 @@ public record AuthUserResponse(
         String status,
         String fullName,
         String companyName,
-        String verificationStatus
+        String verificationStatus,
+        String avatarUrl
 ) {
 }

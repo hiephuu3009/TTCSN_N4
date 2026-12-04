@@ -10,6 +10,7 @@ public record JobSearchCriteria(
         String keyword,
         String location,
         Long industryId,
+        String industry,
         String workType,
         String experienceReq,
         String level,

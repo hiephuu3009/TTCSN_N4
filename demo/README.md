@@ -2,9 +2,9 @@
 
 ## 📊 Tiến độ Bàn giao Dự án (Auto-updated by Agent)
 
-- **Tiến độ tổng thể:** `12/12 Phase (100%)`
-- **Phase hiện tại:** `Phase 11 — Security Sweep, Responsive Polish & Nghiệm thu UAT (Hoàn thành bàn giao)`
-- **Cập nhật lần cuối:** `2026-12-03 12:52`
+- **Tiến độ tổng thể:** `22/22 Phase — 100% (12/12 Baseline + 6/6 Upgrade V2 + 4/4 AI Chatbot)`
+- **Phase hiện tại:** `Phase 21 — SSE Streaming, Smart Model Routing, Prompt-Injection Hardening & Nghiệm thu UAT (Hoàn thành)`
+- **Cập nhật lần cuối:** `2026-12-04 23:20`
 
 | Phase | Phạm vi bàn giao (Vertical Slice) | Trạng thái | Build / Test Gate | Ngày xong |
 | :--- | :--- | :---: | :---: | :---: |
@@ -20,6 +20,16 @@
 | **Phase 9** | Quản trị Người dùng, NTD, Kiểm duyệt & Danh mục (FR8, FR9) | ✅ | `mvn test` (33/33) · `npm run build` PASS | 2026-12-03 |
 | **Phase 10** | Thống kê Biểu đồ, Xuất CSV, Audit Log & Thùng rác 30 ngày (FR10) | ✅ | `mvn test` (35/35) · `npm run build` PASS | 2026-12-03 |
 | **Phase 11** | Security Sweep, Responsive Polish & Nghiệm thu UAT | ✅ | `mvn test` (39/39) · `npm run build` PASS · Browser QA 1440/768/375px PASS | 2026-12-03 |
+| **Phase 12** | Nền tảng Đa ngôn ngữ `VI / EN` & Chuyển đổi Ngôn ngữ Toàn cục | ✅ | `mvn test` (41/41) · `npm run build` (46 modules) PASS | 2026-12-03 |
+| **Phase 13** | Gộp Chức năng Tài khoản thành Menu Cấp 2 (2-Level Dropdown) | ✅ | `mvn test` (42/42) · `npm run build` (47 modules) PASS | 2026-12-04 |
+| **Phase 14** | Bỏ lọc Cấp bậc & Chuyển Bộ lọc sang Combobox (Nhập + Gợi ý) | ✅ | `mvn test` (43/43) · `npm run build` (48 modules) PASS | 2026-12-04 |
+| **Phase 15** | Admin Sửa Người dùng: Bổ sung Giới tính & Ngày tháng năm sinh | ✅ | `mvn test` (44/44) · `npm run build` (48 modules) PASS | 2026-12-04 |
+| **Phase 16** | CV Trực tuyến 4 mẫu A4: Thêm Ảnh đại diện, Giới tính & Ngày sinh | ✅ | `mvn test` (45/45) · `npm run build` (48 modules) PASS | 2026-12-04 |
+| **Phase 17** | Tái cấu trúc Thống kê Admin theo `CODE/` & Nghiệm thu V2 | ✅ | `mvn test` (45/45) · `npm run build` (48 modules) PASS | 2026-12-04 |
+| **Phase 18** | Lõi Backend Chatbot & Tích hợp Gemini API Function Calling | ✅ | `mvn test` (51/51) · `npm run build` (48 modules) PASS | 2026-12-04 |
+| **Phase 19** | Giao diện Floating Chatbot Widget Song ngữ (`VI/EN`) & Tương tác Việc làm | ✅ | `mvn test` (51/51) · `npm run build` (50 modules) PASS | 2026-12-04 |
+| **Phase 20** | Lưu Lịch sử Hội thoại (Flyway `V4`) & Cá nhân hóa cho Ứng viên (`SEEKER`) | ✅ | `mvn test` (53/53) · `npm run build` (50 modules) PASS | 2026-12-04 |
+| **Phase 21** | SSE Streaming, Smart Model Routing, Hardening & Nghiệm thu UAT | ✅ | `mvn test` (56/56) · `npm run build` (50 modules) PASS | 2026-12-04 |
 
 ### 📝 Nhật ký Bàn giao theo Bước (Handover Log)
 
@@ -117,6 +127,80 @@
     - Security Regression Test & Handover Docs: `backend/src/test/java/com/jobweb/SecuritySweepIntegrationTest.java`, `docs/UAT-Checklist.md` (ánh xạ đầy đủ FR1–FR10 & NFR), hoàn thiện `README.md` (`12/12 Phase — 100%`)
   - *Verification:* Rà soát 21/21 Controller đạt chuẩn `@PreAuthorize` + Anti-IDOR, 0 `TODO/FIXME`, 0 inline HTML handler, 0 `localStorage` DB, 0 emoji trong UI. Kiểm thử trình duyệt trực quan Full-Stack (MySQL 8 + Spring Boot 8080 + Vite 5173) cho Guest, Admin, Employer và Seeker tại 3 mốc `1440px / 768px / 375px`: `0` console error, `0` tràn ngang, DataTable & Biểu đồ SVG & CV A4 & Mobile Drawer hoạt động chuẩn xác. `mvn test` xanh 100% (39/39 tests pass). `npm run build` xanh 100% (43 modules, 0 lỗi).
 
+- **[Phase 12] 2026-12-03:** Hoàn thiện Nền tảng Đa ngôn ngữ `VI / EN` (i18n Engine) toàn hệ thống không dùng `localStorage`, nút chuyển ngôn ngữ cờ SVG trên cả `PortalShell` & `WorkspaceShell`, đồng bộ header `Accept-Language` và xuất CSV song ngữ từ Backend.
+  - *Files:*
+    - Backend i18n: `LocaleConfig.java` (`AcceptHeaderLocaleResolver` + fallback cookie `jobweb_lang`, mặc định `vi`), `i18n/messages_vi.properties`, `i18n/messages_en.properties`, cập nhật `AdminStatsService.java` (nhãn trạng thái & xuất CSV song ngữ `VI / EN` chuẩn UTF-8 BOM)
+    - Frontend i18n Core & Dictionaries: `frontend/src/core/i18n.js` (`getLocale`, `setLocale`, `toggleLocale`, `subscribeLocale`, `t`, `tCategory`, `tRole`, `tJobStatus`, `tAppStatus`, `tVerificationStatus`, `tGender`, lưu qua cookie `jobweb_lang`), `frontend/src/locales/vi.js`, `frontend/src/locales/en.js`
+    - UI Switcher & Localization: `icons.js` (`flagIcon('vi' | 'en')` vector SVG, 0 emoji), `layouts.css` (`.lang-switch-btn`, `.lang-flag-svg`), `apiClient.js` (tự động gửi `Accept-Language`), `dom.js`, `modal.js`, `table.js`, `notificationDrawer.js`, `applicationHelpers.js`, `cvRenderer.js`, `jobFormatters.js`, `portalLayout.js`, `workspaceLayout.js`, `main.js`, `homePage.js`, `authModals.js`, `statsPage.js`, `usersPage.js`, `cvsPage.js`, `profilePage.js`
+    - Integration Test: `backend/src/test/java/com/jobweb/I18nLocaleIntegrationTest.java`
+  - *Verification:* `mvn test` xanh 100% (41/41 tests pass: giữ nguyên 39/39 test cũ ở mặc định `vi` + 2 test mới xác minh `Accept-Language: en` & cookie `jobweb_lang=en` cho `/api/v1/admin/stats` & `/api/v1/admin/stats/export` UTF-8 BOM). `npm run build` xanh 100% (46 modules, 0 lỗi). Quét tĩnh: `0` `localStorage`, `0` inline `onclick`/`onchange`, `0` `TODO/FIXME`.
+
+- **[Phase 13] 2026-12-04:** Hoàn thiện Menu Tài khoản Cấp 2 (2-Level Accordion Dropdown) trên cả `PortalShell` & `WorkspaceShell`, hiển thị avatar/logo thật của người dùng và bổ sung tính năng Chuyển tài khoản & Tạo nhanh CV.
+  - *Files:*
+    - Backend Auth Avatar: `AuthUserResponse.java` (thêm `avatarUrl`), `AuthService.java` (trả `seekerProfile.avatarUrl` cho Seeker và `employerProfile.logoUrl` cho Employer tại `/login`, `/refresh`, `/me`)
+    - Frontend 2-Level Menu: `frontend/src/components/accountMenu.js` (`renderAccountMenu`, `renderMobileAccountMenu`, `bindAccountMenu` hỗ trợ đóng/mở nhóm cấp 2 theo vai trò `SEEKER/EMPLOYER/ADMIN`, badge `Mới`/`New`, Thông báo, Đổi mật khẩu, Chuyển tài khoản, Đăng xuất), `layouts.css` (popover + mũi tên + mobile card)
+    - Integration & Sync: `portalLayout.js` (tinh gọn Topbar, thay cụm chip cũ bằng Menu cấp 2), `workspaceLayout.js`, `authModals.js` (`performSwitchAccount`), `cvsPage.js` (hỗ trợ `?action=create` mở ngay form tạo CV), `profilePage.js` & `companyPage.js` (`updateUser({ avatarUrl })`), `vi.js`, `en.js`
+    - Integration Test: `backend/src/test/java/com/jobweb/AuthIntegrationTest.java` (`authMeShouldReturnAvatarUrlForSeekerAndLogoUrlForEmployer`)
+  - *Verification:* `mvn test` xanh 100% (42/42 tests pass: 41 test cũ + test mới kiểm tra `/api/v1/auth/login` & `/api/v1/auth/me` trả đúng `avatarUrl`/`logoUrl`). `npm run build` xanh 100% (47 modules, 0 lỗi). Quét tĩnh: `0` `localStorage`, `0` inline `onclick`/`onchange`, `0` `TODO/FIXME`.
+
+- **[Phase 14] 2026-12-04:** Hoàn thiện loại bỏ bộ lọc *Cấp bậc* trên giao diện tìm kiếm và nâng cấp 5 bộ lọc (*Địa điểm, Ngành nghề, Hình thức làm việc, Kinh nghiệm, Mức lương*) thành **Combobox thông minh** (vừa nhập tự do vừa chọn từ gợi ý không dấu song ngữ `VI / EN`), đồng thời mở rộng tìm kiếm linh hoạt phía Backend tương thích ngược 100%.
+  - *Files:*
+    - Backend Search Expansion: `JobSearchRequest.java` (giữ nguyên `level`, `industryId`, `salaryRange`, bổ sung `industry`, `salaryText`), `JobSearchCriteria.java`, `PublicJobService.java` (`parseFlexibleSalaryText` hỗ trợ `"20 - 35"`, `"Trên 29"`, `"under 12"`, `"Từ 20"`), `JobSearchRepository.java` (`LEFT JOIN categories c_ind` + `LOWER(...) LIKE ... ESCAPE '!'`)
+    - Frontend Combobox & Portal Filters: `frontend/src/components/combobox.js` (`normalizeForSearch` lọc gợi ý không dấu + điều hướng bàn phím `↑/↓/Enter/Esc` + nút xóa nhanh), `homePage.js` (bỏ `Cấp bậc`, chuyển `.filter-grid-5`), `components.css`, `vi.js`, `en.js`
+    - Integration Test: `backend/src/test/java/com/jobweb/PublicJobSearchIntegrationTest.java` (`flexibleComboboxFiltersShouldMatchPartialLocationIndustryAndSalaryTextSafely`)
+  - *Verification:* `mvn test` xanh 100% (43/43 tests pass: toàn bộ test cũ kể cả `?level=...` & `salaryRange` validation giữ nguyên xanh + test mới kiểm tra lọc chuỗi ngắn `"Hồ Chí Minh"`, `"Tài chính"`, khoảng lương tự nhập `"20 - 35"`, `"Trên 29"`, `"under 12"` và an toàn SQL Injection). `npm run build` xanh 100% (48 modules, 0 lỗi). Quét tĩnh: `0` `localStorage`, `0` inline `onclick`/`onchange`, `0` `TODO/FIXME`.
+
+- **[Phase 15] 2026-12-04:** Hoàn thiện bổ sung trường **Giới tính (`gender`)** và **Ngày tháng năm sinh (`dob`)** cho chức năng Quản trị viên sửa thông tin Người dùng (`/admin/users`), kèm Flyway migration `V3` và đồng bộ dữ liệu 2 chiều với `seeker_profiles`.
+  - *Files:*
+    - Database Migration & Entity: `backend/src/main/resources/db/migration/V3__upgrade_v2_user_meta.sql` (thêm `dob`, `gender` vào `users` & backfill từ `seeker_profiles`), `User.java`
+    - Backend DTO & 2-Way Sync: `AdminUserResponse.java`, `AdminUpdateUserRequest.java` (`@Past dob`, `@Size(max=20) gender`), `AdminUserService.java` (`normalizeGender`, đồng bộ `users` & `seeker_profiles` khi Admin sửa và fallback đọc từ `seeker_profiles`/`users`), `ProfileService.java` (đồng bộ `dob` & `gender` sang `users` khi Seeker tự cập nhật)
+    - Frontend Admin Users & i18n: `frontend/src/pages/admin/usersPage.js` (bổ sung `#au-gender` & `#au-dob` có `max=today` vào modal sửa user, validate ngày sinh trong quá khứ, sửa `err.errors` để hiện lỗi inline từ API, hiển thị giới tính & ngày sinh trên bảng), `vi.js`, `en.js`
+    - Integration Test: `backend/src/test/java/com/jobweb/AdminGovernanceIntegrationTest.java` (`adminUpdateUserShouldPersistGenderAndDobForSeekerAndEmployerAndRejectFutureDob`)
+  - *Verification:* `mvn test` xanh 100% (44/44 tests pass: Admin cập nhật `gender` & `dob` cho Seeker đồng bộ sang `/api/v1/seeker/profile`, cập nhật cho Employer, chặn ngày sinh tương lai 400 `errors.dob`, chặn giới tính không hợp lệ 400 `errors.gender`, ghi nhận `audit_logs`). `npm run build` xanh 100% (48 modules, 0 lỗi). Quét tĩnh: `0` `localStorage`, `0` inline `onclick`/`onchange`, `0` `TODO/FIXME`.
+
+- **[Phase 16] 2026-12-04:** Hoàn thiện nâng cấp Hệ thống CV trực tuyến & cả 4 mẫu thiết kế A4 (`t0..t3`) bổ sung **Ảnh đại diện (`avatarUrl`)**, **Giới tính (`gender`)** và **Ngày tháng năm sinh (`dob`)**, hỗ trợ tự động điền từ hồ sơ cá nhân và bảo toàn tuyệt đối Snapshot của các đơn ứng tuyển đã nộp.
+  - *Files:*
+    - Backend CV Avatar & Validation: `CvContent.java` (thêm `avatarUrl` khóa chặt regex `/uploads/...`, `gender`, `dob` `@Past`, giữ constructor 9 tham số tương thích ngược), `CvService.java` (`uploadCvAvatar` lưu vào `cv-avatars/` không xóa ảnh cũ để bảo vệ snapshot, `normalizeGender`), `SeekerCvController.java` (`POST /api/v1/seeker/cvs/avatar`)
+    - Frontend CV Builder & 4 Mẫu A4: `frontend/src/pages/seeker/cvsPage.js` (tự điền từ `GET /seeker/profile`, khung preview/gỡ/upload ảnh chân dung ≤ 3MB, chọn Giới tính & Ngày sinh, ảnh thu nhỏ trên thẻ CV), `frontend/src/components/cvRenderer.js` & `frontend/src/styles/cv-templates.css` (hiển thị ảnh chân dung + giới tính + ngày sinh trên cả 4 mẫu `t0..t3` và bản in A4), `frontend/src/pages/employer/talentsPage.js` (ưu tiên hiển thị ảnh chân dung trên CV), `vi.js`, `en.js`
+    - Integration Test: `backend/src/test/java/com/jobweb/CvIntegrationTest.java` (`cvAvatarUploadAndMetadataShouldValidateMagicBytesAndPreserveApplicationSnapshot`)
+  - *Verification:* `mvn test` xanh 100% (45/45 tests pass: chặn file `.txt` giả mạo `.png` 400 bằng Magic Bytes, chặn `javascript:` URL 400, upload ảnh thật & tạo CV có `avatarUrl`/`gender`/`dob`, giữ nguyên snapshot khi CV gốc đổi ảnh). `npm run build` xanh 100% (48 modules, 0 lỗi). Quét tĩnh: `0` `localStorage`, `0` inline `onclick`/`onchange`, `0` `TODO/FIXME`.
+
+- **[Phase 17] 2026-12-04:** Hoàn thiện tái cấu trúc trang **Thống kê Hệ thống Quản trị viên (`/admin/stats`)** theo kiến trúc `CODE/manage.js` (đưa khối Thống kê tổng quát lên trên, 4 thẻ KPI bấm mở 1 Tab Thống kê Chi tiết riêng) & Nghiệm thu toàn bộ nâng cấp V2.
+  - *Files:*
+    - Backend Analytics Expansion: `AdminStatsResponse.java` (giữ nguyên toàn bộ trường cũ, bổ sung `activeOpenJobs`, `activeJobRatePercent`, `avgApplicationsPerJob`, `detailedMonthlySeries`, `userRoleBreakdown`), `AdminStatsService.java` (hỗ trợ thêm `THIS_MONTH`, `THIS_QUARTER`, `THIS_YEAR`, `LAST_YEAR`), `messages_vi.properties`, `messages_en.properties`
+    - Frontend 2-Mode Analytics: `frontend/src/components/charts.js` (`renderMultiBarChart` động 2–3 chuỗi kèm legend `.sv-lg`), `frontend/src/pages/admin/statsPage.js` (chế độ Tổng quan với dải 3 KPI tiến độ + 2 biểu đồ ở trên & 4 thẻ KPI tương tác ở dưới; chế độ Chi tiết `?tab=users|jobs|applications|conversion` với nút `Quay lại tổng quan`, pill chuyển tab, lọc khoảng thời gian & phân loại dữ liệu), `components.css` (`.sv-*`), `vi.js`, `en.js`
+    - Verification & Handover Docs: `AnalyticsAuditAndTrashIntegrationTest.java`, `docs/UAT-Checklist.md` (bổ sung `UAT-V2-01`..`UAT-V2-06`), `README.md` (`18/18 Phase — 100%`)
+  - *Verification:* `mvn test` xanh 100% (45/45 tests pass). `npm run build` xanh 100% (48 modules, 0 lỗi). Quét tĩnh: `0` `localStorage`, `0` inline `onclick`/`onchange`, `0` `TODO/FIXME`.
+
+- **[Phase 18] 2026-12-04:** Hoàn thiện lõi Backend **AI Chatbot tìm việc bằng ngôn ngữ tự nhiên** (`modules/chatbot`), tích hợp **Gemini REST API (`gemini-3.5-flash-lite` / `gemini-3.8-flash` / `gemini-2.5-flash-lite`)** với Native Function Calling, Rate Limiting và cơ chế Fallback cục bộ.
+  - *Files:*
+    - Kế hoạch & Cấu hình: `docs/KE_HOACH_CHATBOT_AI_GEMINI.md`, `backend/src/main/resources/application.yml` (`app.gemini.*`), `backend/src/test/resources/application-test.yml`, `SecurityConfig.java` (mở `POST /api/v1/chatbot/message` `permitAll`), `AppException.java` (`tooManyRequests` 429)
+    - Backend Chatbot Module (`modules/chatbot/`): `GeminiProperties.java`, `GeminiClientConfig.java` (`RestClient` timeout), `ChatMessageRequest.java`, `ChatHistoryItem.java`, `ChatAppliedFilters.java`, `ChatReplyResponse.java`, `GeminiApiClient.java`, `HttpGeminiApiClient.java` (REST `generateContent` + auto fallback model), `ChatRateLimiter.java` (chặn spam theo IP/`userId` trả `429`), `CategoryContextCache.java` (cache danh mục 15 phút), `JobWebToolExecutor.java` (4 tool read-only: `search_jobs`, `get_job_detail`, `get_company_profile`, `get_portal_overview` tái sử dụng `PublicJobService`), `LocalFallbackSearchService.java`, `ChatbotService.java`, `ChatbotController.java` (`POST /api/v1/chatbot/message`)
+    - Integration Test: `backend/src/test/java/com/jobweb/ChatbotIntegrationTest.java` (6 test với `@MockitoBean GeminiApiClient`)
+  - *Verification:* `mvn test` xanh 100% (51/51 tests pass: 45 test cũ + 6 test Phase 18 kiểm chứng Function Calling chỉ trả tin `APPROVED`, không lộ `taxCode` hay tin `HIDDEN`, tự động chuyển `local-fallback` khi Gemini lỗi 503/504, chặn Rate Limit `429`, validate input `400`, và phản hồi song ngữ `VI/EN`). `npm run build` xanh 100% (48 modules, 0 lỗi).
+
+- **[Phase 19] 2026-12-04:** Hoàn thiện giao diện **Floating AI Chatbot Widget** chuẩn Design System Slate & Corporate Blue (`tokens.css`), song ngữ `VI / EN`, hiển thị thẻ việc làm tương tác ngay trong khung chat và đồng bộ bộ lọc tìm kiếm sang Trang chủ.
+  - *Files:*
+    - Giao diện & Widget mới: `frontend/src/styles/chatbot.css` (FAB cố định góc dưới phải, popover `400×580px` trên Desktop, bottom-sheet toàn màn hình trên Mobile `375px`, tự ẩn trong `@media print`), `frontend/src/components/chatbotWidget.js` (0 `localStorage`, 0 inline event, 0 emoji, XSS-safe Markdown formatter, Quick Prompt Chips, Interactive Job Cards mở trực tiếp `openJobDetailModal`, nút mở bộ lọc trên cổng tìm kiếm)
+    - Tích hợp & i18n: `frontend/src/core/icons.js` (thêm SVG `bot`, `sparkles`, `messageSquare`), `frontend/src/locales/vi.js`, `frontend/src/locales/en.js` (namespace `chatbot`), `frontend/src/main.js` (gắn `mountChatbotWidget` toàn ứng dụng), `frontend/src/pages/public/homePage.js` (đọc query params bộ lọc từ hash `#/?keyword=...&location=...&salaryText=...` khi điều hướng từ Chatbot)
+    - Tài liệu cấu hình: cập nhật hướng dẫn nhập `GEMINI_API_KEY` tại `README.md` và `requirements.txt`
+  - *Verification:* `mvn test` xanh 100% (51/51 tests pass). `npm run build` xanh 100% (50 modules, 0 lỗi). Quét tĩnh: `0` `localStorage`, `0` inline `onclick`/`onchange`, `0` `TODO/FIXME`.
+
+- **[Phase 20] 2026-12-04:** Hoàn thiện lưu trữ **Lịch sử Hội thoại Chatbot bền vững trên MySQL (Flyway `V4`)** có bảo vệ Anti-IDOR và bổ sung **2 công cụ AI cá nhân hóa cho Ứng viên (`SEEKER`)** (*gợi ý việc theo CV mặc định không gửi PII* & *tra cứu trạng thái đơn ứng tuyển*).
+  - *Files:*
+    - Database Migration: `backend/src/main/resources/db/migration/V4__chatbot_sessions.sql` (2 bảng 3NF `chat_sessions`, `chat_messages` giữ nguyên checksum `V1–V3`)
+    - Backend Persistence & Personalization: `ChatRole.java`, `ChatSession.java`, `ChatMessage.java`, `ChatMessageMetadata.java`, `ChatSessionSummaryResponse.java`, `ChatMessageItemResponse.java`, `ChatSessionDetailResponse.java`, `ChatSessionRepository.java`, `ChatMessageRepository.java`, cập nhật `JobWebToolExecutor.java` (`get_my_cv_summary`, `get_my_applications` chỉ cấp cho `SEEKER` và lấy `userId` từ `SecurityContext`, loại bỏ email/SĐT PII), `ChatbotService.java` (lưu phiên + khôi phục ngữ cảnh DB + Anti-IDOR `ownerId == currentUser.id`), `ChatbotController.java` (`GET /sessions`, `GET /sessions/{id}/messages`, `DELETE /sessions/{id}`)
+    - Frontend History & Seeker Prompts: cập nhật `chatbotWidget.js` (nút Lịch sử chat, mở lại phiên cũ kèm Job Cards, xóa phiên, tự xóa trạng thái khi đổi tài khoản/đăng xuất, gợi ý nhanh riêng cho Seeker), `chatbot.css`, `vi.js`, `en.js`
+    - Integration Tests: mở rộng `ChatbotIntegrationTest.java` (+2 test Anti-IDOR phiên chat & Seeker CV tool không lộ PII / chặn Employer)
+  - *Verification:* `mvn test` xanh 100% (53/53 tests pass). `npm run build` xanh 100% (50 modules, 0 lỗi). Quét tĩnh: `0` `localStorage`, `0` inline `onclick`/`onchange`, `0` `TODO/FIXME`.
+
+- **[Phase 21] 2026-12-04:** Hoàn thiện tối ưu tốc độ **SSE Streaming**, **Smart Model Routing (`gemini-3.5-flash-lite` ↔ `gemini-3.8-flash`)**, lá chắn **Prompt-Injection Hardening** và nghiệm thu toàn bộ hệ thống AI Chatbot (`22/22 Phase — 100%`).
+  - *Files:*
+    - Backend Routing, Guard & Streaming: `ChatModelRouter.java` (định tuyến tự động `flash-lite` cho tra cứu nhanh và `gemini-3.8-flash` cho so sánh/đánh giá CV), `PromptInjectionGuard.java` (chặn prompt injection / exfiltration trước khi tiêu tốn quota Gemini, trả `safety-guard`), cập nhật `ChatbotService.java` (`streamMessage` qua `SseEmitter` phát `status`/`chunk`/`done`), `ChatbotController.java` (`POST /api/v1/chatbot/stream`), `SecurityConfig.java` (mở `/api/v1/chatbot/stream`)
+    - Frontend Streaming Reader: cập nhật `chatbotWidget.js` (đọc `ReadableStream` SSE hiển thị từng cụm chữ thời gian thực + tự động fallback sang `/chatbot/message` khi cần)
+    - Integration Tests & UAT Docs: mở rộng `ChatbotIntegrationTest.java` (+3 test Smart Model Routing, Prompt-Injection Guard, SSE Stream), cập nhật `docs/UAT-Checklist.md` (`UAT-AI-01`..`UAT-AI-08`), `requirements.txt` và `README.md` (`22/22 Phase — 100%`)
+  - *Verification:* `mvn test` xanh 100% (56/56 tests pass). `npm run build` xanh 100% (50 modules, 0 lỗi). Quét tĩnh: `0` `localStorage`, `0` inline `onclick`/`onchange`, `0` `TODO/FIXME`.
+
 ---
 
 ## ⚙️ Yêu cầu Môi trường
@@ -137,10 +221,20 @@ docker compose up -d
 - **MySQL 8.0:** `localhost:3306` (`db: jobweb`, `user: jobweb_user`, `pass: jobweb_password`)
 - **Adminer:** [http://localhost:8081](http://localhost:8081)
 
-### 2. Khởi chạy Backend (Spring Boot 3 + Flyway V1–V2)
-```bash
-cd backend && mvn -DskipTests package && java -jar target/jobweb-backend-0.1.0-SNAPSHOT.jar
+### 2. Khởi chạy Backend (Spring Boot 3 + Flyway V1–V3 + Gemini AI Chatbot)
+```powershell
+# (Tùy chọn) Nhập GEMINI_API_KEY lấy tại https://aistudio.google.com/apikey để bật Gemini AI
+$env:GEMINI_API_KEY="AIzaSy_KEY_CUA_BAN"
+
+cd backend
+mvn -DskipTests package
+java -jar target/jobweb-backend-0.1.0-SNAPSHOT.jar
 ```
+- **Các cách nhập `GEMINI_API_KEY` khác:**
+  - Truyền trực tiếp khi chạy JAR: `java -jar target/jobweb-backend-0.1.0-SNAPSHOT.jar --app.gemini.api-key=AIzaSy_KEY_CUA_BAN`
+  - Lưu cố định trên Windows: `setx GEMINI_API_KEY "AIzaSy_KEY_CUA_BAN"` (sau đó mở lại terminal mới).
+  - Trong IDE (IntelliJ / VS Code): thêm `GEMINI_API_KEY` vào **Run Configuration → Environment variables** *(không commit key thật vào `application.yml`)*.
+  - Nếu chưa cấu hình `GEMINI_API_KEY`, Chatbot vẫn hoạt động bình thường ở chế độ **`local-fallback`** (tự phân tích từ khóa và tra cứu trực tiếp MySQL).
 *(Nếu đường dẫn thư mục không chứa ký tự tiếng Việt có dấu, có thể chạy nhanh bằng `cd backend && mvn spring-boot:run`.)*
 - **API Base URL:** `http://localhost:8080/api/v1`
 - **Health Check:** [http://localhost:8080/api/v1/health](http://localhost:8080/api/v1/health)

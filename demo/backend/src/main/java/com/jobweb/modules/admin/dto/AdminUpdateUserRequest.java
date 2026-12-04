@@ -2,8 +2,11 @@ package com.jobweb.modules.admin.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+
+import java.time.LocalDate;
 
 public record AdminUpdateUserRequest(
         @NotBlank(message = "Email không được để trống.")
@@ -14,6 +17,12 @@ public record AdminUpdateUserRequest(
         @NotBlank(message = "Số điện thoại không được để trống.")
         @Pattern(regexp = "^[0-9+\\-\\s]{8,15}$", message = "Số điện thoại phải gồm 8–15 chữ số.")
         String phone,
+
+        @Past(message = "Ngày sinh phải là ngày trong quá khứ.")
+        LocalDate dob,
+
+        @Size(max = 20, message = "Giới tính tối đa 20 ký tự.")
+        String gender,
 
         @Size(max = 120, message = "Họ và tên tối đa 120 ký tự.")
         String fullName,

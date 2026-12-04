@@ -313,6 +313,88 @@ class AdminGovernanceIntegrationTest {
                 );
     }
 
+    @Test
+    void adminUpdateUserShouldPersistGenderAndDobForSeekerAndEmployerAndRejectFutureDob() throws Exception {
+        String adminToken = jwtProvider.generateAccessToken(adminUser);
+        String seekerToken = jwtProvider.generateAccessToken(seekerUser);
+
+        // 1. Admin cập nhật giới tính & ngày sinh cho Seeker -> đồng bộ sang seeker_profiles
+        mockMvc.perform(put("/api/v1/admin/users/" + seekerUser.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "seeker_p9@demo.vn",
+                                "phone", "0900000903",
+                                "fullName", "Lê Ứng Viên Updated",
+                                "gender", "Nữ",
+                                "dob", "1998-05-20",
+                                "address", "Đà Nẵng",
+                                "reason", "Cập nhật giới tính và ngày sinh cho ứng viên"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.gender").value("Nữ"))
+                .andExpect(jsonPath("$.data.dob").value("1998-05-20"))
+                .andExpect(jsonPath("$.data.fullName").value("Lê Ứng Viên Updated"));
+
+        mockMvc.perform(get("/api/v1/seeker/profile")
+                        .header("Authorization", "Bearer " + seekerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.gender").value("Nữ"))
+                .andExpect(jsonPath("$.data.dob").value("1998-05-20"));
+
+        // 2. Admin cập nhật thông tin & ngày sinh cho Employer (Nhà tuyển dụng không có giới tính -> gender luôn null)
+        mockMvc.perform(put("/api/v1/admin/users/" + employerUser.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "emp_p9@demo.vn",
+                                "phone", "0900000902",
+                                "companyName", "Công ty Demo Phase 9",
+                                "representative", "Nguyễn Văn A",
+                                "gender", "Nam",
+                                "dob", "1990-01-15",
+                                "address", "TP. Hồ Chí Minh",
+                                "reason", "Cập nhật thông tin đại diện doanh nghiệp"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.gender").doesNotExist())
+                .andExpect(jsonPath("$.data.dob").value("1990-01-15"));
+
+        // 3. Ngày sinh ở tương lai -> 400 Bad Request + errors.dob
+        mockMvc.perform(put("/api/v1/admin/users/" + seekerUser.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "seeker_p9@demo.vn",
+                                "phone", "0900000903",
+                                "gender", "Nữ",
+                                "dob", TODAY.plusDays(1).toString()
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.dob").exists());
+
+        // 4. Giới tính không hợp lệ -> 400 Bad Request + errors.gender
+        mockMvc.perform(put("/api/v1/admin/users/" + seekerUser.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "seeker_p9@demo.vn",
+                                "phone", "0900000903",
+                                "gender", "InvalidGender"
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.gender").exists());
+
+        // 5. Kiểm tra Audit Log được ghi lại
+        List<AuditLog> seekerLogs = auditLogRepository.findByTargetTypeAndTargetIdOrderByCreatedAtDescIdDesc("USER", seekerUser.getId());
+        assertThat(seekerLogs).hasSize(1);
+        assertThat(seekerLogs.get(0).getAction()).isEqualTo("ADMIN_UPDATE_USER");
+
+        List<AuditLog> employerLogs = auditLogRepository.findByTargetTypeAndTargetIdOrderByCreatedAtDescIdDesc("USER", employerUser.getId());
+        assertThat(employerLogs).hasSize(1);
+        assertThat(employerLogs.get(0).getAction()).isEqualTo("ADMIN_UPDATE_USER");
+    }
+
     private User createUser(String username, String email, String phone, Role role) {
         User u = new User();
         u.setUsername(username);

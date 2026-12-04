@@ -5,8 +5,11 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -31,6 +34,19 @@ public record CvContent(
         @Size(max = 255, message = "Địa chỉ tối đa 255 ký tự.")
         String address,
 
+        @Size(max = 500, message = "Đường dẫn ảnh đại diện tối đa 500 ký tự.")
+        @Pattern(
+                regexp = "^(/uploads/[a-zA-Z0-9_\\-/]+\\.(jpg|jpeg|png|webp))?$",
+                message = "Đường dẫn ảnh đại diện CV không hợp lệ."
+        )
+        String avatarUrl,
+
+        @Size(max = 20, message = "Giới tính tối đa 20 ký tự.")
+        String gender,
+
+        @Past(message = "Ngày sinh trên CV phải là ngày trong quá khứ.")
+        LocalDate dob,
+
         @Size(max = 2000, message = "Mục tiêu nghề nghiệp tối đa 2000 ký tự.")
         String objective,
 
@@ -46,6 +62,20 @@ public record CvContent(
         @Size(max = 30, message = "Tối đa 30 kỹ năng.")
         List<SkillItem> skills
 ) {
+
+    public CvContent(
+            String fullName,
+            String headline,
+            String email,
+            String phone,
+            String address,
+            String objective,
+            List<EducationItem> education,
+            List<ExperienceItem> experience,
+            List<SkillItem> skills
+    ) {
+        this(fullName, headline, email, phone, address, null, null, null, objective, education, experience, skills);
+    }
 
     public record EducationItem(
             @NotBlank(message = "Vui lòng nhập tên trường / cơ sở đào tạo.")

@@ -11,6 +11,7 @@ import {
   showFieldErrors,
 } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
+import { getLocale, t, tGender, tRole } from '../../core/i18n.js';
 import { AppModal, confirmDialog, reasonModal } from '../../components/modal.js';
 import { renderDataTable } from '../../components/table.js';
 import { toast } from '../../components/toast.js';
@@ -26,33 +27,45 @@ const ROLE_META = {
 
 function renderRoleBadge(role) {
   const meta = ROLE_META[role] || { label: role, cls: 'badge-slate' };
-  return `<span class="badge ${esc(meta.cls)}">${esc(meta.label)}</span>`;
+  const label = ROLE_META[role] ? tRole(role) : meta.label;
+  return `<span class="badge ${esc(meta.cls)}">${esc(label)}</span>`;
 }
 
 function renderAccountStatusBadge(status) {
   return status === 'LOCKED'
-    ? `<span class="badge badge-red">Đã khóa</span>`
-    : `<span class="badge badge-green">Hoạt động</span>`;
+    ? `<span class="badge badge-red">${esc(t('adminUsers.statusLocked'))}</span>`
+    : `<span class="badge badge-green">${esc(t('adminUsers.statusActive'))}</span>`;
+}
+
+function formatDateOnly(value) {
+  if (!value) return '';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+  if (!match) return String(value);
+  const [, yyyy, mm, dd] = match;
+  return getLocale() === 'en' ? `${mm}/${dd}/${yyyy}` : `${dd}/${mm}/${yyyy}`;
 }
 
 function openEditUserModal(user, { onSaved } = {}) {
   const isEmployer = user.role === 'EMPLOYER';
   const isSeeker = user.role === 'SEEKER';
+  const todayStr = new Date().toLocaleDateString('en-CA');
+  const genderValue = user.gender || '';
+  const dobValue = user.dob ? String(user.dob).slice(0, 10) : '';
 
   const modal = new AppModal({
-    title: `Chỉnh sửa tài khoản — ${user.username}`,
+    title: t('adminUsers.editModalTitle', { username: user.username }),
     size: 'md',
     content: `
       <div id="admin-edit-user-alert" class="hidden"></div>
       <form id="admin-edit-user-form" novalidate>
         <div class="form-grid-2">
           <div class="form-group">
-            <label class="form-label" for="au-email">Email <span class="required">*</span></label>
+            <label class="form-label" for="au-email">${esc(t('adminUsers.emailLabel'))} <span class="required">*</span></label>
             <input type="email" id="au-email" name="email" class="form-control" value="${esc(user.email || '')}" required />
             <div class="form-error hidden" data-error-for="email"></div>
           </div>
           <div class="form-group">
-            <label class="form-label" for="au-phone">Số điện thoại <span class="required">*</span></label>
+            <label class="form-label" for="au-phone">${esc(t('adminUsers.phoneLabel'))} <span class="required">*</span></label>
             <input type="text" id="au-phone" name="phone" class="form-control" value="${esc(user.phone || '')}" required />
             <div class="form-error hidden" data-error-for="phone"></div>
           </div>
@@ -62,7 +75,7 @@ function openEditUserModal(user, { onSaved } = {}) {
           isSeeker
             ? `
           <div class="form-group">
-            <label class="form-label" for="au-fullname">Họ và tên</label>
+            <label class="form-label" for="au-fullname">${esc(t('adminUsers.fullNameLabel'))}</label>
             <input type="text" id="au-fullname" name="fullName" class="form-control" value="${esc(user.fullName || '')}" />
             <div class="form-error hidden" data-error-for="fullName"></div>
           </div>
@@ -75,12 +88,12 @@ function openEditUserModal(user, { onSaved } = {}) {
             ? `
           <div class="form-grid-2">
             <div class="form-group">
-              <label class="form-label" for="au-company">Tên doanh nghiệp</label>
+              <label class="form-label" for="au-company">${esc(t('adminUsers.companyNameLabel'))}</label>
               <input type="text" id="au-company" name="companyName" class="form-control" value="${esc(user.companyName || '')}" />
               <div class="form-error hidden" data-error-for="companyName"></div>
             </div>
             <div class="form-group">
-              <label class="form-label" for="au-rep">Người đại diện</label>
+              <label class="form-label" for="au-rep">${esc(t('adminUsers.representativeLabel'))}</label>
               <input type="text" id="au-rep" name="representative" class="form-control" value="${esc(user.representative || '')}" />
               <div class="form-error hidden" data-error-for="representative"></div>
             </div>
@@ -89,22 +102,52 @@ function openEditUserModal(user, { onSaved } = {}) {
             : ''
         }
 
+        ${
+          isEmployer
+            ? `
+          <div class="form-group">
+            <label class="form-label" for="au-dob">${esc(t('adminUsers.dobLabel'))}</label>
+            <input type="date" id="au-dob" name="dob" class="form-control" max="${esc(todayStr)}" value="${esc(dobValue)}" />
+            <div class="form-error hidden" data-error-for="dob"></div>
+          </div>
+        `
+            : `
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="au-gender">${esc(t('adminUsers.genderLabel'))}</label>
+              <select id="au-gender" name="gender" class="form-select">
+                <option value="">${esc(t('adminUsers.genderPlaceholder'))}</option>
+                <option value="Nam" ${genderValue === 'Nam' ? 'selected' : ''}>${esc(tGender('Nam'))}</option>
+                <option value="Nữ" ${genderValue === 'Nữ' ? 'selected' : ''}>${esc(tGender('Nữ'))}</option>
+                <option value="Khác" ${genderValue === 'Khác' ? 'selected' : ''}>${esc(tGender('Khác'))}</option>
+              </select>
+              <div class="form-error hidden" data-error-for="gender"></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="au-dob">${esc(t('adminUsers.dobLabel'))}</label>
+              <input type="date" id="au-dob" name="dob" class="form-control" max="${esc(todayStr)}" value="${esc(dobValue)}" />
+              <div class="form-error hidden" data-error-for="dob"></div>
+            </div>
+          </div>
+        `
+        }
+
         <div class="form-group">
-          <label class="form-label" for="au-address">Địa chỉ</label>
+          <label class="form-label" for="au-address">${esc(t('adminUsers.addressLabel'))}</label>
           <input type="text" id="au-address" name="address" class="form-control" value="${esc(user.address || '')}" />
           <div class="form-error hidden" data-error-for="address"></div>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="au-reason">Ghi chú / Lý do cập nhật (Audit Log)</label>
-          <input type="text" id="au-reason" name="reason" class="form-control" placeholder="VD: Hỗ trợ người dùng cập nhật email liên hệ" />
+          <label class="form-label" for="au-reason">${esc(t('adminUsers.reasonLabel'))}</label>
+          <input type="text" id="au-reason" name="reason" class="form-control" placeholder="${esc(t('adminUsers.reasonPlaceholder'))}" />
         </div>
 
         <div class="flex items-center justify-end gap-2 mt-4">
-          <button type="button" class="btn btn-secondary btn-sm" data-modal-close>Hủy</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-modal-close>${esc(t('common.cancel'))}</button>
           <button type="submit" class="btn btn-primary btn-sm" data-au-submit>
             ${icon('save', 'icon-sm')}
-            <span>Lưu thay đổi</span>
+            <span>${esc(t('common.saveChanges'))}</span>
           </button>
         </div>
       </form>
@@ -125,9 +168,13 @@ function openEditUserModal(user, { onSaved } = {}) {
 
     const email = form.querySelector('#au-email')?.value?.trim() || '';
     const phone = form.querySelector('#au-phone')?.value?.trim() || '';
+    const gender = form.querySelector('#au-gender')?.value?.trim() || '';
+    const dob = form.querySelector('#au-dob')?.value?.trim() || '';
+
     const errors = {};
-    if (!email) errors.email = 'Email không được để trống.';
-    if (!phone) errors.phone = 'Số điện thoại không được để trống.';
+    if (!email) errors.email = t('adminUsers.emailRequired');
+    if (!phone) errors.phone = t('adminUsers.phoneRequired');
+    if (dob && dob >= todayStr) errors.dob = t('adminUsers.dobPastError');
     if (Object.keys(errors).length > 0) {
       showFieldErrors(form, errors);
       return;
@@ -136,6 +183,8 @@ function openEditUserModal(user, { onSaved } = {}) {
     const payload = {
       email,
       phone,
+      dob: dob || null,
+      gender: isEmployer ? null : gender || null,
       fullName: form.querySelector('#au-fullname')?.value?.trim() ?? null,
       companyName: form.querySelector('#au-company')?.value?.trim() ?? null,
       representative: form.querySelector('#au-rep')?.value?.trim() ?? null,
@@ -143,18 +192,18 @@ function openEditUserModal(user, { onSaved } = {}) {
       reason: form.querySelector('#au-reason')?.value?.trim() || null,
     };
 
-    setButtonLoading(submitBtn, true, 'Đang lưu...');
+    setButtonLoading(submitBtn, true, t('common.saving'));
     try {
       await apiClient.put(`/admin/users/${user.id}`, payload);
-      toast.success('Đã cập nhật thông tin tài khoản.');
+      toast.success(t('adminUsers.updateSuccess'));
       modal.close();
       if (typeof onSaved === 'function') onSaved();
     } catch (err) {
-      if (err instanceof ApiError && err.fieldErrors && Object.keys(err.fieldErrors).length > 0) {
-        showFieldErrors(form, err.fieldErrors);
+      if (err instanceof ApiError && err.errors && Object.keys(err.errors).length > 0) {
+        showFieldErrors(form, err.errors);
       } else if (alertEl) {
         alertEl.className = 'form-alert form-alert-error mb-3';
-        alertEl.textContent = err?.message || 'Không thể cập nhật tài khoản.';
+        alertEl.textContent = err?.message || t('adminUsers.updateError');
       }
     } finally {
       setButtonLoading(submitBtn, false);
@@ -167,7 +216,7 @@ export function renderAdminUsersPage({ appRoot, navigate }) {
 
   const { mainEl, cleanup } = renderWorkspaceLayout(appRoot, {
     workspaceType: ROLES.ADMIN,
-    pageTitle: 'Quản lý Người dùng',
+    pageTitle: t('adminUsers.pageTitle'),
     activePath: '/admin/users',
     onNavigate: (p) => navigate(p),
     onOpenChangePassword: () => openChangePasswordModal(),
@@ -175,14 +224,14 @@ export function renderAdminUsersPage({ appRoot, navigate }) {
     content: `
       <section class="page-header">
         <div>
-          <h1>Quản lý Người dùng</h1>
+          <h1>${esc(t('adminUsers.pageTitle'))}</h1>
           <p class="page-header-subtitle">
-            Tra cứu, chỉnh sửa, khóa/mở khóa và xóa mềm tài khoản người dùng toàn hệ thống (ghi nhận tự động Audit Log).
+            ${esc(t('adminUsers.subtitle'))}
           </p>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" data-users-action="refresh">
           ${icon('refreshCw', 'icon-sm')}
-          <span>Làm mới</span>
+          <span>${esc(t('common.refresh'))}</span>
         </button>
       </section>
 
@@ -195,19 +244,19 @@ export function renderAdminUsersPage({ appRoot, navigate }) {
                 type="search"
                 id="admin-users-search"
                 class="form-control"
-                placeholder="Tìm theo username, email, SĐT, họ tên, tên công ty..."
+                placeholder="${esc(t('adminUsers.searchPlaceholder'))}"
               />
             </div>
             <select id="admin-users-role" class="form-select ats-filter-select">
-              <option value="">Tất cả vai trò</option>
-              <option value="SEEKER">Ứng viên (SEEKER)</option>
-              <option value="EMPLOYER">Nhà tuyển dụng (EMPLOYER)</option>
-              <option value="ADMIN">Quản trị viên (ADMIN)</option>
+              <option value="">${esc(t('adminUsers.allRoles'))}</option>
+              <option value="SEEKER">${esc(tRole('SEEKER'))} (SEEKER)</option>
+              <option value="EMPLOYER">${esc(tRole('EMPLOYER'))} (EMPLOYER)</option>
+              <option value="ADMIN">${esc(tRole('ADMIN'))} (ADMIN)</option>
             </select>
             <select id="admin-users-status" class="form-select ats-filter-select">
-              <option value="">Tất cả trạng thái</option>
-              <option value="ACTIVE">Đang hoạt động</option>
-              <option value="LOCKED">Đã khóa</option>
+              <option value="">${esc(t('adminUsers.allStatuses'))}</option>
+              <option value="ACTIVE">${esc(t('adminUsers.statusActive'))}</option>
+              <option value="LOCKED">${esc(t('adminUsers.statusLocked'))}</option>
             </select>
           </div>
         </div>
@@ -232,15 +281,25 @@ export function renderAdminUsersPage({ appRoot, navigate }) {
       columns: [
         {
           key: 'username',
-          label: 'Tài khoản',
-          render: (row) => `
+          label: t('adminUsers.colAccount'),
+          render: (row) => {
+            const metaParts = [];
+            if (row.role !== 'EMPLOYER' && row.gender) metaParts.push(`${t('adminUsers.genderLabel')}: ${tGender(row.gender)}`);
+            if (row.dob) metaParts.push(`${t('adminUsers.dobLabel')}: ${formatDateOnly(row.dob)}`);
+            return `
             <div>
               <div class="font-semibold" style="color: var(--tx);">
                 ${esc(row.fullName || row.companyName || row.username)}
               </div>
               <div class="text-xs text-muted">@${esc(row.username)} · ${esc(row.email)} · ${esc(row.phone)}</div>
+              ${
+                metaParts.length > 0
+                  ? `<div class="text-xs text-muted">${esc(metaParts.join(' · '))}</div>`
+                  : ''
+              }
             </div>
-          `,
+          `;
+          },
         },
         {
           key: 'role',

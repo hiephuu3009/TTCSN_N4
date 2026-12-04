@@ -80,6 +80,50 @@
   color: var(--tx2);
 }
 
+.cv-card-avatar-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-ctrl);
+  object-fit: cover;
+  border: 1px solid var(--bd);
+  flex-shrink: 0;
+  background-color: var(--sf-sub);
+}
+
+.cv-avatar-editor {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.85rem;
+  border: 1px dashed var(--bd-strong);
+  border-radius: var(--radius-ctrl);
+  background-color: var(--bg);
+}
+
+.cv-avatar-editor-preview {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-ctrl);
+  overflow: hidden;
+  border: 1px solid var(--bd);
+  background-color: var(--pr-light);
+  color: var(--pr);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.cv-avatar-editor-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .cv-card-badges {
   display: flex;
   align-items: center;
@@ -229,6 +273,71 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+.cv-sheet-header-row {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.cv-sheet-header-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.cv-avatar-frame {
+  width: 88px;
+  height: 88px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  background-color: #f1f5f9;
+  color: #1d4ed8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: 1.5rem;
+}
+
+.cv-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cv-tpl-t1 .cv-avatar-frame {
+  border-color: rgba(255, 255, 255, 0.55);
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.cv-tpl-t2 .cv-aside-avatar-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.cv-tpl-t2 .cv-avatar-frame {
+  width: 104px;
+  height: 104px;
+  border-radius: 999px;
+  border: 3px solid rgba(167, 243, 208, 0.45);
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ecfdf5;
+}
+
+.cv-tpl-t3 .cv-avatar-frame {
+  width: 86px;
+  height: 86px;
+  border-radius: 999px;
+  margin: 0 auto 0.75rem;
+  border: 2px solid #cbd5e1;
+  background-color: #e2e8f0;
+  color: #0f172a;
 }
 
 .cv-sheet-body {

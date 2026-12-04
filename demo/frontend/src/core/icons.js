@@ -72,6 +72,14 @@ const ICON_PATHS = {
   edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>',
   star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
+  chevronDown: '<polyline points="6 9 12 15 18 9"></polyline>',
+  userPlus:
+    '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line>',
+  bot: '<rect x="3" y="11" width="18" height="10" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><path d="M12 7v4"></path><line x1="8" y1="16" x2="8.01" y2="16"></line><line x1="16" y1="16" x2="16.01" y2="16"></line>',
+  sparkles:
+    '<path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z"></path>',
+  messageSquare:
+    '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>',
 };
 
 /**
@@ -84,4 +92,37 @@ export function icon(name, extraClass = '') {
   const path = ICON_PATHS[name] || ICON_PATHS.info;
   const cls = extraClass ? `icon ${extraClass}` : 'icon';
   return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+}
+
+/**
+ * Render crisp vector SVG flag for the Topbar language switcher (zero emoji).
+ * @param {'vi' | 'en'} locale
+ * @returns {string}
+ */
+export function flagIcon(locale) {
+  if (locale === 'en') {
+    return `<svg class="lang-flag-svg" viewBox="0 0 24 16" aria-hidden="true">
+      <rect width="24" height="16" rx="2" fill="#ffffff"></rect>
+      <rect y="0" width="24" height="1.23" fill="#b91c1c"></rect>
+      <rect y="2.46" width="24" height="1.23" fill="#b91c1c"></rect>
+      <rect y="4.92" width="24" height="1.23" fill="#b91c1c"></rect>
+      <rect y="7.38" width="24" height="1.23" fill="#b91c1c"></rect>
+      <rect y="9.84" width="24" height="1.23" fill="#b91c1c"></rect>
+      <rect y="12.3" width="24" height="1.23" fill="#b91c1c"></rect>
+      <rect y="14.77" width="24" height="1.23" fill="#b91c1c"></rect>
+      <rect width="10.5" height="8.6" rx="1" fill="#1e3a8a"></rect>
+      <circle cx="2.5" cy="2.3" r="0.65" fill="#ffffff"></circle>
+      <circle cx="5.2" cy="2.3" r="0.65" fill="#ffffff"></circle>
+      <circle cx="7.9" cy="2.3" r="0.65" fill="#ffffff"></circle>
+      <circle cx="3.8" cy="4.3" r="0.65" fill="#ffffff"></circle>
+      <circle cx="6.6" cy="4.3" r="0.65" fill="#ffffff"></circle>
+      <circle cx="2.5" cy="6.3" r="0.65" fill="#ffffff"></circle>
+      <circle cx="5.2" cy="6.3" r="0.65" fill="#ffffff"></circle>
+      <circle cx="7.9" cy="6.3" r="0.65" fill="#ffffff"></circle>
+    </svg>`;
+  }
+  return `<svg class="lang-flag-svg" viewBox="0 0 24 16" aria-hidden="true">
+    <rect width="24" height="16" rx="2" fill="#da251d"></rect>
+    <polygon points="12,3.4 13.15,6.9 16.85,6.9 13.85,9.05 15,12.55 12,10.4 9,12.55 10.15,9.05 7.15,6.9 10.85,6.9" fill="#facc15"></polygon>
+  </svg>`;
 }

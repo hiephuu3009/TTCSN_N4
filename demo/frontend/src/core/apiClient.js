@@ -1,3 +1,5 @@
+import { getLocale, t } from './i18n.js';
+
 const API_BASE = '/api/v1';
 
 export class ApiError extends Error {
@@ -8,7 +10,7 @@ export class ApiError extends Error {
    * @param {unknown} [payload=null]
    */
   constructor(status, message, errors = null, payload = null) {
-    super(message || 'Đã xảy ra lỗi không xác định.');
+    super(message || t('common.unknownError'));
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
@@ -115,6 +117,7 @@ export async function request(path, options = {}) {
   const url = buildUrl(path, params);
   const reqHeaders = {
     Accept: 'application/json',
+    'Accept-Language': getLocale(),
     ...headers,
   };
 
@@ -144,7 +147,7 @@ export async function request(path, options = {}) {
       credentials: 'include',
     });
   } catch {
-    throw new ApiError(0, 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.');
+    throw new ApiError(0, t('common.networkError'));
   }
 
   // Handle 401 by attempting a single token refresh and retrying the original call
@@ -168,14 +171,14 @@ export async function request(path, options = {}) {
     const message =
       json?.message ||
       (response.status === 401
-        ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+        ? t('common.sessionExpired')
         : response.status === 403
-          ? 'Bạn không có quyền thực hiện thao tác này.'
+          ? t('common.forbidden')
           : response.status === 404
-            ? 'Không tìm thấy tài nguyên yêu cầu.'
+            ? t('common.notFound')
             : response.status === 423
-              ? 'Tài khoản tạm thời bị khóa do nhập sai mật khẩu quá nhiều lần.'
-              : 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.');
+              ? t('common.accountLocked')
+              : t('common.serverError'));
     throw new ApiError(response.status, message, json?.errors || null, json);
   }
 

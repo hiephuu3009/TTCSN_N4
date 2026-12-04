@@ -1,6 +1,7 @@
 package com.jobweb.modules.user.entity;
 
 import jakarta.persistence.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -19,6 +20,12 @@ public class User {
 
     @Column(name = "phone", nullable = false, unique = true, length = 15)
     private String phone;
+
+    @Column(name = "dob")
+    private LocalDate dob;
+
+    @Column(name = "gender", length = 20)
+    private String gender;
 
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
@@ -93,6 +100,22 @@ public class User {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    public LocalDate getDob() {
+        return dob;
+    }
+
+    public void setDob(LocalDate dob) {
+        this.dob = dob;
+    }
+
+    public String getGender() {
+        return gender;
+    }
+
+    public void setGender(String gender) {
+        this.gender = gender;
     }
 
     public String getPasswordHash() {

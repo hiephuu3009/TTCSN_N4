@@ -62,6 +62,10 @@ class CvIntegrationTest {
     private static final byte[] VALID_DOCX_BYTES = new byte[]{
             0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00
     };
+    private static final byte[] VALID_PNG_BYTES = new byte[]{
+            (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52
+    };
 
     @Autowired
     private MockMvc mockMvc;
@@ -394,5 +398,142 @@ class CvIntegrationTest {
         assertThat(deletedCv.getDeletedAt()).isNotNull();
         assertThat(deletedCv.isDefault()).isFalse();
         assertThat(deletedCv.isPublic()).isFalse();
+    }
+
+    @Test
+    void cvAvatarUploadAndMetadataShouldValidateMagicBytesAndPreserveApplicationSnapshot() throws Exception {
+        String tokenA = jwtProvider.generateAccessToken(seekerA);
+
+        // 1. Giả mạo file .txt thành .png -> bị chặn 400 bởi Magic Bytes
+        MockMultipartFile spoofedPng = new MockMultipartFile(
+                "file",
+                "fake-avatar.png",
+                "image/png",
+                "plain text content".getBytes(StandardCharsets.UTF_8)
+        );
+        mockMvc.perform(multipart("/api/v1/seeker/cvs/avatar")
+                        .file(spoofedPng)
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isBadRequest());
+
+        // 2. Upload ảnh PNG hợp lệ -> 201 Created, trả về /uploads/cv-avatars/...
+        MockMultipartFile validPng1 = new MockMultipartFile(
+                "file",
+                "avatar1.png",
+                "image/png",
+                VALID_PNG_BYTES
+        );
+        MvcResult uploadRes1 = mockMvc.perform(multipart("/api/v1/seeker/cvs/avatar")
+                        .file(validPng1)
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.avatarUrl").exists())
+                .andReturn();
+        String avatarUrl1 = objectMapper.readTree(uploadRes1.getResponse().getContentAsString())
+                .path("data").path("avatarUrl").asText();
+        assertThat(avatarUrl1).startsWith("/uploads/cv-avatars/");
+
+        // 3. Chèn avatarUrl javascript:alert(1) -> bị chặn 400
+        mockMvc.perform(post("/api/v1/seeker/cvs")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "CV XSS Test",
+                                "templateCode", "t1",
+                                "content", Map.of(
+                                        "fullName", "Nguyễn Minh Anh",
+                                        "email", "seeker_p5_a@demo.vn",
+                                        "avatarUrl", "javascript:alert(1)"
+                                )
+                        ))))
+                .andExpect(status().isBadRequest());
+
+        // 4. Tạo CV trực tuyến với avatarUrl1, gender = Nữ, dob = 1999-03-14
+        MvcResult createRes = mockMvc.perform(post("/api/v1/seeker/cvs")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "CV Có Ảnh Chân Dung",
+                                "templateCode", "t2",
+                                "isDefault", true,
+                                "isPublic", true,
+                                "content", Map.of(
+                                        "fullName", "Nguyễn Minh Anh",
+                                        "headline", "Java Developer",
+                                        "email", "seeker_p5_a@demo.vn",
+                                        "phone", "0900000501",
+                                        "address", "Hà Nội",
+                                        "avatarUrl", avatarUrl1,
+                                        "gender", "Nữ",
+                                        "dob", "1999-03-14"
+                                )
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.content.avatarUrl").value(avatarUrl1))
+                .andExpect(jsonPath("$.data.content.gender").value("Nữ"))
+                .andExpect(jsonPath("$.data.content.dob").value("1999-03-14"))
+                .andReturn();
+        Long cvId = objectMapper.readTree(createRes.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        // 5. Nộp đơn ứng tuyển -> lưu snapshot có avatarUrl1
+        MvcResult applyRes = mockMvc.perform(post("/api/v1/applications")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "jobId", sampleJob.getId(),
+                                "cvId", cvId,
+                                "coverLetter", "Tôi rất mong muốn ứng tuyển vị trí này."
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.cvSnapshot.content.avatarUrl").value(avatarUrl1))
+                .andExpect(jsonPath("$.data.cvSnapshot.content.gender").value("Nữ"))
+                .andReturn();
+        Long appId = objectMapper.readTree(applyRes.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        // 6. Upload ảnh mới và sửa CV gốc -> ảnh cũ vẫn còn trên ổ đĩa và snapshot của đơn cũ không bị đổi
+        MockMultipartFile validPng2 = new MockMultipartFile("file", "avatar2.png", "image/png", VALID_PNG_BYTES);
+        String avatarUrl2 = objectMapper.readTree(
+                        mockMvc.perform(multipart("/api/v1/seeker/cvs/avatar")
+                                        .file(validPng2)
+                                        .header("Authorization", "Bearer " + tokenA))
+                                .andExpect(status().isCreated())
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString())
+                .path("data").path("avatarUrl").asText();
+
+        mockMvc.perform(put("/api/v1/seeker/cvs/{id}", cvId)
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "CV Có Ảnh Chân Dung V2",
+                                "templateCode", "t3",
+                                "content", Map.of(
+                                        "fullName", "Nguyễn Minh Anh",
+                                        "email", "seeker_p5_a@demo.vn",
+                                        "avatarUrl", avatarUrl2,
+                                        "gender", "Khác",
+                                        "dob", "1999-03-14"
+                                )
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content.avatarUrl").value(avatarUrl2));
+
+        // Kiểm tra snapshot cũ không đổi & file ảnh cũ vẫn tồn tại
+        mockMvc.perform(get("/api/v1/seeker/applications/{id}", appId)
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.cvSnapshot.content.avatarUrl").value(avatarUrl1))
+                .andExpect(jsonPath("$.data.cvSnapshot.content.gender").value("Nữ"));
+
+        Path path1 = localStorageService.getUploadRoot().resolve(avatarUrl1.replaceFirst("^/uploads/", ""));
+        Path path2 = localStorageService.getUploadRoot().resolve(avatarUrl2.replaceFirst("^/uploads/", ""));
+        assertThat(Files.exists(path1)).isTrue();
+        assertThat(Files.exists(path2)).isTrue();
+
+        Files.deleteIfExists(path1);
+        Files.deleteIfExists(path2);
     }
 }

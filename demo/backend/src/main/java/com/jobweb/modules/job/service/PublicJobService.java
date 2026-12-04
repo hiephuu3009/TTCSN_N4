@@ -41,10 +41,13 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -53,6 +56,13 @@ public class PublicJobService {
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final int DEFAULT_PAGE_SIZE = 12;
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000L);
+    private static final BigDecimal MAX_MILLION = BigDecimal.valueOf(10_000L);
+    private static final Pattern SALARY_RANGE_PATTERN = Pattern.compile("^(\\d+(?:[.,]\\d+)?)\\s*[-–~]\\s*(\\d+(?:[.,]\\d+)?).*");
+    private static final Pattern SALARY_UNDER_PATTERN = Pattern.compile("^(?:dưới|duoi|under|<)\\s*(\\d+(?:[.,]\\d+)?).*");
+    private static final Pattern SALARY_OVER_PATTERN = Pattern.compile("^(?:trên|tren|over|>)\\s*(\\d+(?:[.,]\\d+)?).*");
+    private static final Pattern SALARY_UPTO_PATTERN = Pattern.compile("^(?:đến|den|up to|<=)\\s*(\\d+(?:[.,]\\d+)?).*");
+    private static final Pattern SALARY_FROM_PATTERN = Pattern.compile("^(?:từ|tu|from|>=)\\s*(\\d+(?:[.,]\\d+)?).*");
+    private static final Pattern SALARY_SINGLE_PATTERN = Pattern.compile("^(\\d+(?:[.,]\\d+)?)(?:\\s*(?:triệu|trieu|tr|m|m vnd))?$");
 
     /**
      * Các khoảng lương (đơn vị: triệu VNĐ/tháng) cho bộ lọc salaryRange.
@@ -134,16 +144,24 @@ public class PublicJobService {
             throw AppException.badRequest("Tiêu chí sắp xếp không hợp lệ.");
         }
         SalaryRange salaryRange = SalaryRange.fromCode(request.salaryRange());
+        BigDecimal salaryFrom = salaryRange == null ? null : salaryRange.from();
+        BigDecimal salaryTo = salaryRange == null ? null : salaryRange.to();
+        if (salaryRange == null && StringUtils.hasText(request.salaryText())) {
+            SalaryBounds parsed = parseFlexibleSalaryText(request.salaryText());
+            salaryFrom = parsed.from();
+            salaryTo = parsed.to();
+        }
 
         JobSearchCriteria criteria = new JobSearchCriteria(
                 trimToNull(request.keyword()),
                 trimToNull(request.location()),
                 request.industryId(),
+                trimToNull(request.industry()),
                 trimToNull(request.workType()),
                 trimToNull(request.experienceReq()),
                 trimToNull(request.level()),
-                salaryRange == null ? null : salaryRange.from(),
-                salaryRange == null ? null : salaryRange.to(),
+                salaryFrom,
+                salaryTo,
                 sort,
                 request.page() == null ? 0 : request.page(),
                 request.size() == null ? DEFAULT_PAGE_SIZE : request.size(),
@@ -370,5 +388,37 @@ public class PublicJobService {
 
     private static String trimToNull(String value) {
         return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
+    static SalaryBounds parseFlexibleSalaryText(String raw) {
+        String s = raw.trim().toLowerCase(Locale.ROOT);
+        Matcher m;
+        if ((m = SALARY_RANGE_PATTERN.matcher(s)).matches()) {
+            BigDecimal a = parseMillion(m.group(1));
+            BigDecimal b = parseMillion(m.group(2));
+            return a.compareTo(b) <= 0 ? new SalaryBounds(a, b) : new SalaryBounds(b, a);
+        }
+        if ((m = SALARY_UNDER_PATTERN.matcher(s)).matches() || (m = SALARY_UPTO_PATTERN.matcher(s)).matches()) {
+            return new SalaryBounds(null, parseMillion(m.group(1)));
+        }
+        if ((m = SALARY_OVER_PATTERN.matcher(s)).matches() || (m = SALARY_FROM_PATTERN.matcher(s)).matches()) {
+            return new SalaryBounds(parseMillion(m.group(1)), null);
+        }
+        if ((m = SALARY_SINGLE_PATTERN.matcher(s)).matches()) {
+            BigDecimal val = parseMillion(m.group(1));
+            return new SalaryBounds(val, val);
+        }
+        return new SalaryBounds(MILLION.multiply(MAX_MILLION), null);
+    }
+
+    private static BigDecimal parseMillion(String numStr) {
+        BigDecimal val = new BigDecimal(numStr.replace(',', '.'));
+        if (val.compareTo(MAX_MILLION) > 0) {
+            val = MAX_MILLION;
+        }
+        return MILLION.multiply(val);
+    }
+
+    record SalaryBounds(BigDecimal from, BigDecimal to) {
     }
 }

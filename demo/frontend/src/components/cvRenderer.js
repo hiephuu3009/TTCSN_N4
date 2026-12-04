@@ -1,22 +1,55 @@
-import { delegate, esc, setButtonLoading } from '../core/dom.js';
+import { delegate, esc, safeAssetUrl, setButtonLoading } from '../core/dom.js';
 import { icon } from '../core/icons.js';
+import { getLocale, t, tGender } from '../core/i18n.js';
 import { AppModal } from './modal.js';
 import { toast } from './toast.js';
 
 export const CV_TEMPLATES = Object.freeze([
-  { code: 't0', name: 'Cơ bản', swatch: '#1d4ed8', desc: 'Cổ điển, rõ ràng' },
-  { code: 't1', name: 'Rực rỡ', swatch: '#0284c7', desc: 'Banner xanh nổi bật' },
-  { code: 't2', name: 'Thiên nhiên', swatch: '#059669', desc: '2 cột thanh mát' },
-  { code: 't3', name: 'Thanh lịch', swatch: '#0f172a', desc: 'Tối giản, tinh tế' },
+  { code: 't0', nameKey: 'cv.tplBasic', descKey: 'cv.tplBasicDesc', name: 'Cơ bản', swatch: '#1d4ed8', desc: 'Cổ điển, rõ ràng' },
+  { code: 't1', nameKey: 'cv.tplVibrant', descKey: 'cv.tplVibrantDesc', name: 'Rực rỡ', swatch: '#0284c7', desc: 'Banner xanh nổi bật' },
+  { code: 't2', nameKey: 'cv.tplNature', descKey: 'cv.tplNatureDesc', name: 'Thiên nhiên', swatch: '#059669', desc: '2 cột thanh mát' },
+  { code: 't3', nameKey: 'cv.tplElegant', descKey: 'cv.tplElegantDesc', name: 'Thanh lịch', swatch: '#0f172a', desc: 'Tối giản, tinh tế' },
 ]);
 
 export function getTemplateLabel(code) {
-  return CV_TEMPLATES.find((t) => t.code === code)?.name || 'Cơ bản';
+  const tpl = CV_TEMPLATES.find((item) => item.code === code) || CV_TEMPLATES[0];
+  return t(tpl.nameKey);
 }
 
 function escapeMultiline(text) {
   if (!text || !String(text).trim()) return '';
   return esc(String(text).trim()).replace(/\r?\n/g, '<br />');
+}
+
+function getInitials(name) {
+  if (!name) return 'CV';
+  return String(name)
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase();
+}
+
+function formatCvDob(value) {
+  if (!value) return '';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+  if (!match) return String(value);
+  const [, yyyy, mm, dd] = match;
+  return getLocale() === 'en' ? `${mm}/${dd}/${yyyy}` : `${dd}/${mm}/${yyyy}`;
+}
+
+function renderCvAvatar(content) {
+  const safeUrl = safeAssetUrl(content?.avatarUrl);
+  if (safeUrl) {
+    return `
+      <div class="cv-avatar-frame">
+        <img src="${esc(safeUrl)}" alt="${esc(content?.fullName || 'Avatar')}" class="cv-avatar-img" />
+      </div>
+    `;
+  }
+  return `<div class="cv-avatar-frame" aria-hidden="true">${esc(getInitials(content?.fullName))}</div>`;
 }
 
 function renderContactItems(content, stacked = false) {
@@ -29,6 +62,12 @@ function renderContactItems(content, stacked = false) {
   }
   if (content?.address) {
     items.push(`<span class="cv-sheet-contact-item">${icon('mapPin', 'icon-sm')}<span>${esc(content.address)}</span></span>`);
+  }
+  if (content?.gender) {
+    items.push(`<span class="cv-sheet-contact-item">${icon('user', 'icon-sm')}<span>${esc(tGender(content.gender))}</span></span>`);
+  }
+  if (content?.dob) {
+    items.push(`<span class="cv-sheet-contact-item">${icon('calendar', 'icon-sm')}<span>${esc(formatCvDob(content.dob))}</span></span>`);
   }
   if (items.length === 0) return '';
   return `<div class="${stacked ? 'cv-aside-contact' : 'cv-sheet-contact'}">${items.join('')}</div>`;
@@ -64,7 +103,7 @@ function renderExperienceSection(experience) {
   if (list.length === 0) return '';
   return `
     <section class="cv-sec">
-      <h3 class="cv-sec-title">Kinh nghiệm làm việc</h3>
+      <h3 class="cv-sec-title">${esc(t('cv.secExperience'))}</h3>
       ${list
         .map(
           (item) => `
@@ -88,7 +127,7 @@ function renderEducationSection(education) {
   if (list.length === 0) return '';
   return `
     <section class="cv-sec">
-      <h3 class="cv-sec-title">Học vấn</h3>
+      <h3 class="cv-sec-title">${esc(t('cv.secEducation'))}</h3>
       ${list
         .map(
           (item) => `
@@ -110,7 +149,7 @@ function renderObjectiveSection(objective) {
   if (!objective || !String(objective).trim()) return '';
   return `
     <section class="cv-sec">
-      <h3 class="cv-sec-title">Mục tiêu nghề nghiệp</h3>
+      <h3 class="cv-sec-title">${esc(t('cv.secObjective'))}</h3>
       <div class="cv-entry-desc">${escapeMultiline(objective)}</div>
     </section>
   `;
@@ -132,18 +171,21 @@ export function renderCvSheetHtml(content = {}, templateCode = 't0') {
     return `
       <article class="cv-sheet cv-tpl-t2">
         <aside class="cv-aside">
+          <div class="cv-aside-avatar-wrap">
+            ${renderCvAvatar(content)}
+          </div>
           <div>
             <h2 class="cv-name">${esc(fullName)}</h2>
             ${headline ? `<div class="cv-headline">${esc(headline)}</div>` : ''}
           </div>
           <div>
-            <div class="cv-aside-title">Liên hệ</div>
-            ${renderContactItems(content, true) || '<div class="text-xs">Chưa cập nhật</div>'}
+            <div class="cv-aside-title">${esc(t('cv.secContact'))}</div>
+            ${renderContactItems(content, true) || `<div class="text-xs">${esc(t('common.notUpdated'))}</div>`}
           </div>
           ${
             skills.length > 0
               ? `<div>
-                  <div class="cv-aside-title">Kỹ năng</div>
+                  <div class="cv-aside-title">${esc(t('cv.secSkillsShort'))}</div>
                   ${renderSkillsList(skills, true)}
                 </div>`
               : ''
@@ -158,13 +200,32 @@ export function renderCvSheetHtml(content = {}, templateCode = 't0') {
     `;
   }
 
+  const headerHtml =
+    safeCode === 't3'
+      ? `
+        <header class="cv-sheet-header">
+          ${renderCvAvatar(content)}
+          <h2 class="cv-name">${esc(fullName)}</h2>
+          ${headline ? `<div class="cv-headline">${esc(headline)}</div>` : ''}
+          ${renderContactItems(content, false)}
+        </header>
+      `
+      : `
+        <header class="cv-sheet-header">
+          <div class="cv-sheet-header-row">
+            ${renderCvAvatar(content)}
+            <div class="cv-sheet-header-info">
+              <h2 class="cv-name">${esc(fullName)}</h2>
+              ${headline ? `<div class="cv-headline">${esc(headline)}</div>` : ''}
+              ${renderContactItems(content, false)}
+            </div>
+          </div>
+        </header>
+      `;
+
   return `
     <article class="cv-sheet cv-tpl-${esc(safeCode)}">
-      <header class="cv-sheet-header">
-        <h2 class="cv-name">${esc(fullName)}</h2>
-        ${headline ? `<div class="cv-headline">${esc(headline)}</div>` : ''}
-        ${renderContactItems(content, false)}
-      </header>
+      ${headerHtml}
       <div class="cv-sheet-body">
         ${renderObjectiveSection(content?.objective)}
         ${renderExperienceSection(content?.experience)}
@@ -172,7 +233,7 @@ export function renderCvSheetHtml(content = {}, templateCode = 't0') {
         ${
           skills.length > 0
             ? `<section class="cv-sec">
-                <h3 class="cv-sec-title">Kỹ năng chuyên môn</h3>
+                <h3 class="cv-sec-title">${esc(t('cv.secSkills'))}</h3>
                 ${renderSkillsList(skills, false)}
               </section>`
             : ''

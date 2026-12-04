@@ -25,6 +25,7 @@ import java.util.Objects;
 public class CvService {
 
     private static final String CV_SUB_DIR = "cvs";
+    private static final String CV_AVATAR_SUB_DIR = "cv-avatars";
     private static final int MAX_TITLE_LENGTH = 180;
 
     private final CvRepository cvRepository;
@@ -100,6 +101,12 @@ public class CvService {
 
         Cv saved = cvRepository.save(cv);
         return toResponse(saved);
+    }
+
+    public Map<String, String> uploadCvAvatar(Long seekerId, MultipartFile file) {
+        // Không xóa ảnh cũ ngay khi tải ảnh mới để bảo vệ cv_snapshot_json của các đơn đã nộp trước đó
+        String avatarUrl = storageService.storeImage(file, CV_AVATAR_SUB_DIR, null);
+        return Map.of("avatarUrl", avatarUrl);
     }
 
     @Transactional
@@ -260,6 +267,9 @@ public class CvService {
                 trim(content.email()),
                 trimOrNull(content.phone()),
                 trimOrNull(content.address()),
+                trimOrNull(content.avatarUrl()),
+                normalizeGender(content.gender()),
+                content.dob(),
                 trimOrNull(content.objective()),
                 content.education() == null ? List.of() : content.education().stream()
                         .map(e -> new CvContent.EducationItem(trim(e.school()), trimOrNull(e.major()), trimOrNull(e.period())))
@@ -270,6 +280,26 @@ public class CvService {
                 content.skills() == null ? List.of() : content.skills().stream()
                         .map(s -> new CvContent.SkillItem(trim(s.name()), Math.max(0, Math.min(100, s.level()))))
                         .toList()
+        );
+    }
+
+    private String normalizeGender(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if ("nam".equalsIgnoreCase(trimmed) || "male".equalsIgnoreCase(trimmed)) {
+            return "Nam";
+        }
+        if ("nữ".equalsIgnoreCase(trimmed) || "nu".equalsIgnoreCase(trimmed) || "female".equalsIgnoreCase(trimmed)) {
+            return "Nữ";
+        }
+        if ("khác".equalsIgnoreCase(trimmed) || "khac".equalsIgnoreCase(trimmed) || "other".equalsIgnoreCase(trimmed)) {
+            return "Khác";
+        }
+        throw AppException.badRequest(
+                "Giới tính trên CV chỉ chấp nhận Nam, Nữ hoặc Khác.",
+                Map.of("content.gender", "Giới tính chỉ chấp nhận Nam, Nữ hoặc Khác.")
         );
     }
 

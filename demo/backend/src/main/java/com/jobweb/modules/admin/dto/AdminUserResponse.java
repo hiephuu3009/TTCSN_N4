@@ -1,5 +1,6 @@
 package com.jobweb.modules.admin.dto;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public record AdminUserResponse(
@@ -7,6 +8,8 @@ public record AdminUserResponse(
         String username,
         String email,
         String phone,
+        LocalDate dob,
+        String gender,
         String role,
         String status,
         String fullName,

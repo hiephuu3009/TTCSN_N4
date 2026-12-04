@@ -137,3 +137,31 @@
 | **XSS & Zero Legacy** | Escape DOM qua `esc()`, chặn `javascript:` trên URL website & file tải lên, `0` inline handler, `0` `localStorage` DB, `0` `TODO/FIXME`, `0` emoji | ✅ Đạt 100% |
 | **Responsive UI** | Kiểm thử thực tế 2 Layout Shell (`PortalShell` & `WorkspaceShell`) trên 3 mốc `375px` (Mobile), `768px` (Tablet), `1440px` (Desktop), không tràn ngang, `0` console error | ✅ Đạt 100% |
 | **Design System Lock** | 100% tuân thủ `tokens.css` (Slate & Corporate Blue, `Plus Jakarta Sans` + `Inter`), không cài Bootstrap/Tailwind | ✅ Đạt 100% |
+
+---
+
+## 4. Nghiệm thu Nâng cấp V2 (Phase 12 – Phase 17)
+
+| Mã TC | Phạm vi nâng cấp | Kết quả mong đợi | Trạng thái |
+| :--- | :--- | :--- | :---: |
+| **UAT-V2-01** | Đa ngôn ngữ `VI / EN` (Phase 12) | Chuyển đổi cờ SVG trên Header không dùng `localStorage`, gửi `Accept-Language`, xuất CSV song ngữ UTF-8 BOM | ✅ Pass (`I18nLocaleIntegrationTest`) |
+| **UAT-V2-02** | Menu Tài khoản Cấp 2 (Phase 13) | Dropdown 2 tầng có avatar/logo thật, nhóm accordion theo vai trò, hỗ trợ Tạo nhanh CV & Chuyển tài khoản | ✅ Pass (`AuthIntegrationTest`) |
+| **UAT-V2-03** | Bỏ lọc Cấp bậc & Combobox (Phase 14) | 5 bộ lọc nhập & chọn từ gợi ý không dấu song ngữ, giữ tương thích ngược tham số cũ (`level`, `industryId`, `salaryRange`) | ✅ Pass (`PublicJobSearchIntegrationTest`) |
+| **UAT-V2-04** | Admin sửa User: Giới tính & Ngày sinh (Phase 15) | Flyway `V3`, modal sửa user có Giới tính + Ngày sinh (`@Past`), đồng bộ 2 chiều `users` ↔ `seeker_profiles` | ✅ Pass (`AdminGovernanceIntegrationTest`) |
+| **UAT-V2-05** | CV Trực tuyến 4 mẫu A4: Ảnh, Giới tính & Ngày sinh (Phase 16) | Upload ảnh chân dung `≤ 3MB` (Magic Bytes), khóa `avatarUrl`, tự điền từ profile, hiển thị trên `t0..t3`, bảo toàn snapshot | ✅ Pass (`CvIntegrationTest`) |
+| **UAT-V2-06** | Thống kê Admin chuẩn `CODE/` (Phase 17) | Khối Tổng quan (progress bar + biểu đồ) ở trên, 4 thẻ KPI bấm mở tab chi tiết riêng `?tab=...`, hỗ trợ `THIS_MONTH/THIS_QUARTER/THIS_YEAR/LAST_YEAR` | ✅ Pass (`AnalyticsAuditAndTrashIntegrationTest`) |
+
+---
+
+## 4. Nghiệm thu Hệ thống AI Chatbot Gemini (Phase 18 – Phase 21)
+
+| Mã UAT | Hạng mục | Tiêu chí kiểm định | Trạng thái |
+| :--- | :--- | :--- | :---: |
+| **UAT-AI-01** | Tìm việc bằng ngôn ngữ tự nhiên & Function Calling (Phase 18) | Gemini gọi `search_jobs` qua `PublicJobService`; chỉ trả tin `APPROVED`, còn hạn, không lộ `HIDDEN`/`PENDING`/`DRAFT` hay `taxCode` | ✅ Pass (`ChatbotIntegrationTest`) |
+| **UAT-AI-02** | Chống spam & Fallback khi mất API (Phase 18) | Vượt ngưỡng Rate Limit trả `429 Too Many Requests`; khi thiếu `GEMINI_API_KEY` hoặc Gemini lỗi `503/504` tự chuyển `local-fallback` vẫn trả việc làm thật | ✅ Pass (`ChatbotIntegrationTest`) |
+| **UAT-AI-03** | Floating Chatbot Widget & Tương tác Job Card (Phase 19) | FAB cố định góc dưới phải, Slate & Blue (`tokens.css`), responsive `1440/768/375px`, ẩn khi in PDF, bấm thẻ việc làm mở `jobDetailModal`, bấm lọc điều hướng `#/?...` | ✅ Pass (`npm run build` 50 modules) |
+| **UAT-AI-04** | Đa ngôn ngữ `VI / EN` & Anti-XSS (Phase 19) | Đồng bộ cờ `VI/EN` + `Accept-Language`; escape toàn bộ đầu ra AI qua `esc()`, `0 localStorage`, `0` inline event, `0` emoji | ✅ Pass (Static Scan `0` vi phạm) |
+| **UAT-AI-05** | Lưu Lịch sử Hội thoại & Anti-IDOR (Phase 20) | Flyway `V4` (`chat_sessions`, `chat_messages`), user đăng nhập xem/mở/xóa phiên của mình; user khác truy cập trả `403 Forbidden` | ✅ Pass (`ChatbotIntegrationTest`) |
+| **UAT-AI-06** | Cá nhân hóa cho Ứng viên (`SEEKER`) (Phase 20) | `get_my_cv_summary` đọc kỹ năng CV mặc định **không gửi email/SĐT PII**; `get_my_applications` tra cứu đơn; ẩn hoàn toàn với Employer | ✅ Pass (`ChatbotIntegrationTest`) |
+| **UAT-AI-07** | Smart Model Routing & Prompt-Injection Hardening (Phase 21) | Câu tìm nhanh dùng `gemini-3.5-flash-lite`, câu so sánh/đánh giá CV tự nâng cấp `gemini-3.8-flash`; chặn prompt injection trước khi gọi Gemini (`safety-guard`) | ✅ Pass (`ChatbotIntegrationTest`) |
+| **UAT-AI-08** | SSE Streaming thời gian thực (Phase 21) | `POST /api/v1/chatbot/stream` phát tuần tự `event:status` → `event:chunk` → `event:done` kèm thẻ việc làm; UI tự fallback về `/message` nếu mất stream | ✅ Pass (`ChatbotIntegrationTest`) |
