@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -183,6 +184,41 @@ public class AdminJobService {
         long appCount = applicationRepository.countByJobId(saved.getId());
 
         return toResponse(saved, ep, empUser, industry, appCount);
+    }
+
+    @Transactional
+    public void deleteJob(Long adminId, Long jobId, String rawReason, String clientIp) {
+        Job job = jobRepository.findByIdAndDeletedAtIsNull(jobId)
+                .orElseThrow(() -> AppException.notFound("Không tìm thấy tin tuyển dụng."));
+
+        String reason = StringUtils.hasText(rawReason)
+                ? rawReason.trim()
+                : "Quản trị viên xóa tin tuyển dụng.";
+
+        job.setDeletedAt(LocalDateTime.now());
+        job.setModerationReason(reason);
+        Job saved = jobRepository.save(job);
+
+        Notification notification = new Notification();
+        notification.setUserId(saved.getEmployerId());
+        notification.setType("JOB_DELETED_BY_ADMIN");
+        notification.setTitle("Tin tuyển dụng đã bị xóa");
+        notification.setContent(String.format(
+                "Tin tuyển dụng \"%s\" đã bị Quản trị viên chuyển vào Thùng rác. Lý do: %s",
+                saved.getTitle(),
+                reason
+        ));
+        notification.setReferenceUrl("/employer/jobs");
+        notificationRepository.save(notification);
+
+        auditLogService.record(
+                adminId,
+                "ADMIN_DELETE_JOB",
+                "JOB",
+                saved.getId(),
+                reason,
+                clientIp
+        );
     }
 
     private JobStatus parseOptionalJobStatus(String raw) {

@@ -12,9 +12,60 @@ import {
   showFieldErrors,
 } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
-import { t } from '../../core/i18n.js';
+import { getLocale, t } from '../../core/i18n.js';
 import { AppModal } from '../../components/modal.js';
 import { toast } from '../../components/toast.js';
+
+function passwordToggleLabel(visible) {
+  const isEn = getLocale() === 'en';
+  if (visible) return isEn ? 'Hide password' : 'Ẩn mật khẩu';
+  return isEn ? 'Show password' : 'Hiện mật khẩu';
+}
+
+function renderPasswordInput({ id, name, placeholder, autocomplete }) {
+  const label = passwordToggleLabel(false);
+  return `
+    <div class="password-input-wrap">
+      <input
+        id="${esc(id)}"
+        name="${esc(name)}"
+        type="password"
+        class="form-control"
+        placeholder="${esc(placeholder)}"
+        autocomplete="${esc(autocomplete)}"
+        required
+      />
+      <button
+        type="button"
+        class="password-toggle-btn"
+        data-toggle-password="${esc(id)}"
+        aria-label="${esc(label)}"
+        title="${esc(label)}"
+        aria-pressed="false"
+      >
+        ${icon('eye', 'icon-sm')}
+      </button>
+    </div>
+  `;
+}
+
+function bindPasswordToggles(container) {
+  if (!container) return;
+  container.addEventListener('click', (event) => {
+    const btn = event.target instanceof Element ? event.target.closest('[data-toggle-password]') : null;
+    if (!btn) return;
+    const inputId = btn.getAttribute('data-toggle-password');
+    const input = inputId ? container.querySelector(`#${CSS.escape(inputId)}`) : null;
+    if (!(input instanceof HTMLInputElement)) return;
+    const nextVisible = input.type === 'password';
+    input.type = nextVisible ? 'text' : 'password';
+    const label = passwordToggleLabel(nextVisible);
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+    btn.setAttribute('aria-pressed', String(nextVisible));
+    btn.innerHTML = icon(nextVisible ? 'eyeOff' : 'eye', 'icon-sm');
+  });
+}
 
 function setFormAlert(form, message, type = 'error') {
   const slot = form.querySelector('[data-form-alert]');
@@ -65,15 +116,12 @@ export function openLoginModal({ onSuccess, onSwitchToRegister } = {}) {
           <label class="form-label" for="login-password">
             ${esc(t('auth.passwordLabel'))}<span class="form-required">*</span>
           </label>
-          <input
-            id="login-password"
-            name="password"
-            type="password"
-            class="form-control"
-            placeholder="${esc(t('auth.passwordLabel'))}"
-            autocomplete="current-password"
-            required
-          />
+          ${renderPasswordInput({
+            id: 'login-password',
+            name: 'password',
+            placeholder: t('auth.passwordLabel'),
+            autocomplete: 'current-password',
+          })}
           <span class="form-error" data-error-for="password"></span>
         </div>
 
@@ -100,6 +148,7 @@ export function openLoginModal({ onSuccess, onSwitchToRegister } = {}) {
   const form = modal.dialogEl?.querySelector('[data-login-form]');
   const submitBtn = modal.dialogEl?.querySelector('[data-login-submit]');
   const switchBtn = modal.dialogEl?.querySelector('[data-switch-register]');
+  bindPasswordToggles(form);
 
   switchBtn?.addEventListener('click', () => {
     modal.close();
@@ -295,15 +344,12 @@ export function openRegisterModal({
             <label class="form-label" for="reg-password">
               Mật khẩu<span class="form-required">*</span>
             </label>
-            <input
-              id="reg-password"
-              name="password"
-              type="password"
-              class="form-control"
-              placeholder="Tối thiểu 6 ký tự"
-              autocomplete="new-password"
-              required
-            />
+            ${renderPasswordInput({
+              id: 'reg-password',
+              name: 'password',
+              placeholder: 'Tối thiểu 6 ký tự',
+              autocomplete: 'new-password',
+            })}
             <span class="form-error" data-error-for="password"></span>
           </div>
 
@@ -311,15 +357,12 @@ export function openRegisterModal({
             <label class="form-label" for="reg-confirm-password">
               Xác nhận mật khẩu<span class="form-required">*</span>
             </label>
-            <input
-              id="reg-confirm-password"
-              name="confirmPassword"
-              type="password"
-              class="form-control"
-              placeholder="Nhập lại mật khẩu"
-              autocomplete="new-password"
-              required
-            />
+            ${renderPasswordInput({
+              id: 'reg-confirm-password',
+              name: 'confirmPassword',
+              placeholder: 'Nhập lại mật khẩu',
+              autocomplete: 'new-password',
+            })}
             <span class="form-error" data-error-for="confirmPassword"></span>
           </div>
         </div>
@@ -341,6 +384,7 @@ export function openRegisterModal({
   const switchBtn = modal.dialogEl?.querySelector('[data-switch-login]');
   const fullNameLabel = modal.dialogEl?.querySelector('[data-fullname-label]');
   const fullNameInput = modal.dialogEl?.querySelector('#reg-fullname');
+  bindPasswordToggles(form);
 
   const syncRoleFields = (nextRole) => {
     selectedRole = nextRole;
@@ -479,15 +523,12 @@ export function openChangePasswordModal() {
           <label class="form-label" for="pwd-current">
             Mật khẩu hiện tại<span class="form-required">*</span>
           </label>
-          <input
-            id="pwd-current"
-            name="currentPassword"
-            type="password"
-            class="form-control"
-            placeholder="Nhập mật khẩu hiện tại"
-            autocomplete="current-password"
-            required
-          />
+          ${renderPasswordInput({
+            id: 'pwd-current',
+            name: 'currentPassword',
+            placeholder: 'Nhập mật khẩu hiện tại',
+            autocomplete: 'current-password',
+          })}
           <span class="form-error" data-error-for="currentPassword"></span>
         </div>
 
@@ -495,15 +536,12 @@ export function openChangePasswordModal() {
           <label class="form-label" for="pwd-new">
             Mật khẩu mới<span class="form-required">*</span>
           </label>
-          <input
-            id="pwd-new"
-            name="newPassword"
-            type="password"
-            class="form-control"
-            placeholder="Tối thiểu 6 ký tự"
-            autocomplete="new-password"
-            required
-          />
+          ${renderPasswordInput({
+            id: 'pwd-new',
+            name: 'newPassword',
+            placeholder: 'Tối thiểu 6 ký tự',
+            autocomplete: 'new-password',
+          })}
           <span class="form-error" data-error-for="newPassword"></span>
         </div>
 
@@ -511,15 +549,12 @@ export function openChangePasswordModal() {
           <label class="form-label" for="pwd-confirm">
             Xác nhận mật khẩu mới<span class="form-required">*</span>
           </label>
-          <input
-            id="pwd-confirm"
-            name="confirmPassword"
-            type="password"
-            class="form-control"
-            placeholder="Nhập lại mật khẩu mới"
-            autocomplete="new-password"
-            required
-          />
+          ${renderPasswordInput({
+            id: 'pwd-confirm',
+            name: 'confirmPassword',
+            placeholder: 'Nhập lại mật khẩu mới',
+            autocomplete: 'new-password',
+          })}
           <span class="form-error" data-error-for="confirmPassword"></span>
         </div>
 
@@ -536,6 +571,7 @@ export function openChangePasswordModal() {
 
   const form = modal.dialogEl?.querySelector('[data-password-form]');
   const submitBtn = modal.dialogEl?.querySelector('[data-password-submit]');
+  bindPasswordToggles(form);
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();

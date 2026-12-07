@@ -104,13 +104,7 @@ function openEditUserModal(user, { onSaved } = {}) {
 
         ${
           isEmployer
-            ? `
-          <div class="form-group">
-            <label class="form-label" for="au-dob">${esc(t('adminUsers.dobLabel'))}</label>
-            <input type="date" id="au-dob" name="dob" class="form-control" max="${esc(todayStr)}" value="${esc(dobValue)}" />
-            <div class="form-error hidden" data-error-for="dob"></div>
-          </div>
-        `
+            ? ''
             : `
           <div class="form-grid-2">
             <div class="form-group">
@@ -183,7 +177,7 @@ function openEditUserModal(user, { onSaved } = {}) {
     const payload = {
       email,
       phone,
-      dob: dob || null,
+      dob: isEmployer ? null : dob || null,
       gender: isEmployer ? null : gender || null,
       fullName: form.querySelector('#au-fullname')?.value?.trim() ?? null,
       companyName: form.querySelector('#au-company')?.value?.trim() ?? null,

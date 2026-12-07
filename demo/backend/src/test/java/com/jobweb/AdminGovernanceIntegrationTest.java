@@ -342,7 +342,7 @@ class AdminGovernanceIntegrationTest {
                 .andExpect(jsonPath("$.data.gender").value("Nữ"))
                 .andExpect(jsonPath("$.data.dob").value("1998-05-20"));
 
-        // 2. Admin cập nhật thông tin & ngày sinh cho Employer (Nhà tuyển dụng không có giới tính -> gender luôn null)
+        // 2. Admin cập nhật thông tin cho Employer (Nhà tuyển dụng không có giới tính & ngày sinh -> luôn null)
         mockMvc.perform(put("/api/v1/admin/users/" + employerUser.getId())
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -358,7 +358,7 @@ class AdminGovernanceIntegrationTest {
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.gender").doesNotExist())
-                .andExpect(jsonPath("$.data.dob").value("1990-01-15"));
+                .andExpect(jsonPath("$.data.dob").doesNotExist());
 
         // 3. Ngày sinh ở tương lai -> 400 Bad Request + errors.dob
         mockMvc.perform(put("/api/v1/admin/users/" + seekerUser.getId())
@@ -404,6 +404,47 @@ class AdminGovernanceIntegrationTest {
         u.setRole(role);
         u.setStatus(UserStatus.ACTIVE);
         return userRepository.save(u);
+    }
+
+    @Test
+    void adminDeleteJobShouldSoftDeleteNotifyEmployerAndRecordAuditLog() throws Exception {
+        String adminToken = jwtProvider.generateAccessToken(adminUser);
+        String employerToken = jwtProvider.generateAccessToken(employerUser);
+        String seekerToken = jwtProvider.generateAccessToken(seekerUser);
+        Job jobToDelete = createJob(employerUser.getId(), "Tin tuyển dụng vi phạm", JobStatus.PENDING);
+
+        // Chặn Seeker và Employer gọi DELETE /api/v1/admin/jobs/{id} -> 403
+        mockMvc.perform(delete("/api/v1/admin/jobs/" + jobToDelete.getId())
+                        .header("Authorization", "Bearer " + seekerToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/v1/admin/jobs/" + jobToDelete.getId())
+                        .header("Authorization", "Bearer " + employerToken))
+                .andExpect(status().isForbidden());
+
+        // Admin xóa mềm tin tuyển dụng kèm lý do
+        mockMvc.perform(delete("/api/v1/admin/jobs/" + jobToDelete.getId())
+                        .param("reason", "Tin tuyển dụng vi phạm quy định nội dung.")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        Job deleted = jobRepository.findById(jobToDelete.getId()).orElseThrow();
+        assertThat(deleted.getDeletedAt()).isNotNull();
+        assertThat(deleted.getModerationReason()).isEqualTo("Tin tuyển dụng vi phạm quy định nội dung.");
+
+        // Không còn xuất hiện trong danh sách kiểm duyệt active
+        mockMvc.perform(get("/api/v1/admin/jobs")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id == " + jobToDelete.getId() + ")]").isEmpty());
+
+        // Đã gửi thông báo cho NTD và ghi Audit Log ADMIN_DELETE_JOB
+        assertThat(notificationRepository.findAll())
+                .anyMatch(n -> employerUser.getId().equals(n.getUserId())
+                        && "JOB_DELETED_BY_ADMIN".equals(n.getType()));
+        assertThat(auditLogRepository.findAllByOrderByCreatedAtDescIdDesc())
+                .anyMatch(log -> "ADMIN_DELETE_JOB".equals(log.getAction())
+                        && jobToDelete.getId().equals(log.getTargetId()));
     }
 
     private Job createJob(Long employerId, String title, JobStatus status) {

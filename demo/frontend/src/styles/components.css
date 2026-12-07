@@ -2698,3 +2698,42 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Password visibility toggle input wrapper */
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap .form-control {
+  padding-right: 2.5rem;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mu);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.password-toggle-btn:hover {
+  color: var(--tx);
+  background: var(--sf-sub);
+}
+
+.password-toggle-btn:focus-visible {
+  outline: 2px solid var(--pr-border);
+  outline-offset: 1px;
+}

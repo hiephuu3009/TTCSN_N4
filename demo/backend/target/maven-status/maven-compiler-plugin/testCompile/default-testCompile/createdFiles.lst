@@ -3,6 +3,7 @@ com\jobweb\ProfileStorageIntegrationTest.class
 com\jobweb\SavedAndApplyIntegrationTest.class
 com\jobweb\I18nLocaleIntegrationTest.class
 com\jobweb\SecuritySweepIntegrationTest.class
+com\jobweb\ChatbotIntegrationTest.class
 com\jobweb\CvIntegrationTest.class
 com\jobweb\AdminGovernanceIntegrationTest.class
 com\jobweb\EmployerJobLifecycleIntegrationTest.class

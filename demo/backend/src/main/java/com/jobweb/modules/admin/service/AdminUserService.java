@@ -130,7 +130,7 @@ public class AdminUserService {
 
         user.setEmail(email);
         user.setPhone(phone);
-        user.setDob(request.dob());
+        user.setDob(user.getRole() == Role.EMPLOYER ? null : request.dob());
         user.setGender(normalizedGender);
         user = userRepository.save(user);
 
@@ -378,7 +378,9 @@ public class AdminUserService {
         long cvsCount = includeCounts && user.getRole() == Role.SEEKER
                 ? cvRepository.countBySeekerIdAndDeletedAtIsNull(user.getId()) : 0L;
 
-        LocalDate effectiveDob = (sp != null && sp.getDob() != null) ? sp.getDob() : user.getDob();
+        LocalDate effectiveDob = user.getRole() == Role.EMPLOYER
+                ? null
+                : ((sp != null && sp.getDob() != null) ? sp.getDob() : user.getDob());
         String effectiveGender = user.getRole() == Role.EMPLOYER
                 ? null
                 : ((sp != null && StringUtils.hasText(sp.getGender())) ? sp.getGender() : user.getGender());

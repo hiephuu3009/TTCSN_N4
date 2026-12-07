@@ -9,6 +9,7 @@ import {
   showFieldErrors,
 } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
+import { bindComboboxes, normalizeForSearch } from '../../components/combobox.js';
 import { AppModal, confirmDialog } from '../../components/modal.js';
 import { renderDataTable } from '../../components/table.js';
 import { toast } from '../../components/toast.js';
@@ -34,6 +35,95 @@ const EXPERIENCE_PRESETS = [
   '3-5 năm',
   'Trên 5 năm',
 ];
+
+const LOCATION_EXTRA_SUGGESTIONS = [
+  'Hà Nội',
+  'TP. Hồ Chí Minh',
+  'Đà Nẵng',
+  'Hải Phòng',
+  'Cần Thơ',
+  'Bình Dương',
+  'Đồng Nai',
+  'Làm việc từ xa',
+];
+
+const WORK_TYPE_EXTRA_SUGGESTIONS = [
+  'Toàn thời gian',
+  'Bán thời gian',
+  'Hybrid',
+  'Làm việc từ xa (Remote)',
+  'Thực tập',
+  'Freelance / Hợp đồng',
+];
+
+const LEVEL_EXTRA_SUGGESTIONS = [
+  'Thực tập sinh',
+  'Fresher',
+  'Nhân viên (Junior)',
+  'Chuyên viên (Middle)',
+  'Trưởng nhóm (Senior)',
+  'Trưởng phòng (Manager)',
+];
+
+function mergeUniqueSuggestions(primaryList = [], fallbackList = []) {
+  const seen = new Set();
+  const result = [];
+  const pushItem = (raw) => {
+    const label = typeof raw === 'string' ? raw.trim() : String(raw?.name || '').trim();
+    if (!label) return;
+    const key = normalizeForSearch(label);
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push({ value: label, label });
+    }
+  };
+  (primaryList || []).forEach(pushItem);
+  (fallbackList || []).forEach(pushItem);
+  return result;
+}
+
+function renderFormCombobox({ id, name, placeholder = '', value = '', maxlength = 120, required = false } = {}) {
+  const hasValue = Boolean(String(value || '').trim());
+  return `
+    <div class="combo-wrap" data-combo="${esc(name)}">
+      <input
+        type="text"
+        id="${esc(id)}"
+        name="${esc(name)}"
+        class="form-control combo-input"
+        value="${esc(value)}"
+        placeholder="${esc(placeholder)}"
+        maxlength="${esc(maxlength)}"
+        autocomplete="off"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded="false"
+        aria-controls="${esc(id)}-listbox"
+        ${required ? 'required' : ''}
+      />
+      <button
+        type="button"
+        class="combo-clear"
+        data-combo-clear
+        aria-label="Xóa nội dung"
+        title="Xóa nội dung"
+        ${hasValue ? '' : 'hidden'}
+      >
+        ${icon('x', 'icon-sm')}
+      </button>
+      <button
+        type="button"
+        class="combo-chev-btn"
+        data-combo-toggle
+        tabindex="-1"
+        aria-label="Mở danh sách gợi ý"
+      >
+        ${icon('chevronDown', 'icon-sm')}
+      </button>
+      <div class="combo-dropdown" id="${esc(id)}-listbox" role="listbox" hidden></div>
+    </div>
+  `;
+}
 
 function getTodayIso() {
   const now = new Date();
@@ -85,9 +175,19 @@ function openEmployerJobModal({ job = null, categories = null, onSaved } = {}) {
   const todayIso = getTodayIso();
   const defaultDeadline = job?.deadline || todayIso;
 
+  const industryList = categories?.industries || [];
+  const initialIndustry = industryList.find((ind) => String(ind.id) === String(job?.industryId ?? ''));
+  const initialIndustryName = job?.industryName || initialIndustry?.name || '';
+  let selectedIndustryId = job?.industryId != null ? String(job.industryId) : '';
+  let comboApi = null;
+
   const modal = new AppModal({
     title: isEdit ? 'Chỉnh sửa Tin tuyển dụng' : 'Đăng tin tuyển dụng mới',
     size: 'lg',
+    onClose: () => {
+      comboApi?.cleanup();
+      comboApi = null;
+    },
     content: `
       ${
         isEditingApproved
@@ -137,64 +237,65 @@ function openEmployerJobModal({ job = null, categories = null, onSaved } = {}) {
         <div class="form-grid-2">
           <div class="form-group">
             <label class="form-label" for="ej-industry">Ngành nghề</label>
-            <select id="ej-industry" name="industryId" class="form-select">
-              ${renderSelectOptions(categories?.industries || [], {
-                valueKey: 'id',
-                labelKey: 'name',
-                selected: job?.industryId ?? '',
-                placeholder: '-- Chọn ngành nghề --',
-              })}
-            </select>
+            <input type="hidden" name="industryId" value="${esc(selectedIndustryId)}" />
+            ${renderFormCombobox({
+              id: 'ej-industry',
+              name: 'industryText',
+              value: initialIndustryName,
+              placeholder: 'Nhập hoặc chọn ngành nghề (VD: Công nghệ thông tin)',
+              maxlength: 120,
+            })}
             <div class="form-error hidden" data-error-for="industryId"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="ej-location">Địa điểm làm việc <span class="required">*</span></label>
-            <select id="ej-location" name="location" class="form-select" required>
-              ${renderSelectOptions(categories?.locations || [], {
-                valueKey: 'name',
-                labelKey: 'name',
-                selected: job?.location || '',
-                placeholder: '-- Chọn địa điểm --',
-              })}
-            </select>
+            ${renderFormCombobox({
+              id: 'ej-location',
+              name: 'location',
+              value: job?.location || '',
+              placeholder: 'Nhập hoặc chọn địa điểm (VD: Hà Nội, TP. Hồ Chí Minh...)',
+              maxlength: 120,
+              required: true,
+            })}
             <div class="form-error hidden" data-error-for="location"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="ej-work-type">Hình thức làm việc <span class="required">*</span></label>
-            <select id="ej-work-type" name="workType" class="form-select" required>
-              ${renderSelectOptions(categories?.workTypes || [], {
-                valueKey: 'name',
-                labelKey: 'name',
-                selected: job?.workType || '',
-                placeholder: '-- Chọn hình thức --',
-              })}
-            </select>
+            ${renderFormCombobox({
+              id: 'ej-work-type',
+              name: 'workType',
+              value: job?.workType || '',
+              placeholder: 'Nhập hoặc chọn hình thức (VD: Toàn thời gian, Hybrid...)',
+              maxlength: 60,
+              required: true,
+            })}
             <div class="form-error hidden" data-error-for="workType"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="ej-level">Cấp bậc <span class="required">*</span></label>
-            <select id="ej-level" name="level" class="form-select" required>
-              ${renderSelectOptions(categories?.levels || [], {
-                valueKey: 'name',
-                labelKey: 'name',
-                selected: job?.level || '',
-                placeholder: '-- Chọn cấp bậc --',
-              })}
-            </select>
+            ${renderFormCombobox({
+              id: 'ej-level',
+              name: 'level',
+              value: job?.level || '',
+              placeholder: 'Nhập hoặc chọn cấp bậc (VD: Junior, Senior, Trưởng nhóm...)',
+              maxlength: 60,
+              required: true,
+            })}
             <div class="form-error hidden" data-error-for="level"></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="ej-exp">Kinh nghiệm yêu cầu</label>
-            <select id="ej-exp" name="experienceReq" class="form-select">
-              ${renderSelectOptions(EXPERIENCE_PRESETS, {
-                selected: job?.experienceReq || '',
-                placeholder: '-- Chọn kinh nghiệm --',
-              })}
-            </select>
+            ${renderFormCombobox({
+              id: 'ej-exp',
+              name: 'experienceReq',
+              value: job?.experienceReq || '',
+              placeholder: 'Nhập hoặc chọn kinh nghiệm (VD: Không yêu cầu, 1-2 năm...)',
+              maxlength: 60,
+            })}
             <div class="form-error hidden" data-error-for="experienceReq"></div>
           </div>
 
@@ -321,6 +422,56 @@ function openEmployerJobModal({ job = null, categories = null, onSaved } = {}) {
   const dialog = modal.dialogEl;
   const form = dialog?.querySelector('#employer-job-form');
   const alertEl = dialog?.querySelector('#emp-job-form-alert');
+  const industryIdHidden = form?.querySelector('input[name="industryId"]');
+
+  const syncIndustryHidden = (nextId) => {
+    selectedIndustryId = nextId ? String(nextId) : '';
+    if (industryIdHidden instanceof HTMLInputElement) {
+      industryIdHidden.value = selectedIndustryId;
+    }
+  };
+
+  if (form) {
+    comboApi = bindComboboxes(form, {
+      onSelect: (name, opt) => {
+        if (name === 'industryText') {
+          syncIndustryHidden(opt?.value || '');
+        }
+      },
+      onInputChange: (name, rawText) => {
+        if (name === 'industryText') {
+          const norm = normalizeForSearch(rawText);
+          if (!norm) {
+            syncIndustryHidden('');
+          } else {
+            const exact = industryList.find((ind) => normalizeForSearch(ind.name) === norm);
+            syncIndustryHidden(exact ? exact.id : '');
+          }
+        }
+      },
+    });
+
+    comboApi.setOptions(
+      'industryText',
+      industryList.map((ind) => ({ value: String(ind.id), label: ind.name }))
+    );
+    comboApi.setOptions(
+      'location',
+      mergeUniqueSuggestions(categories?.locations || [], LOCATION_EXTRA_SUGGESTIONS)
+    );
+    comboApi.setOptions(
+      'workType',
+      mergeUniqueSuggestions(categories?.workTypes || [], WORK_TYPE_EXTRA_SUGGESTIONS)
+    );
+    comboApi.setOptions(
+      'level',
+      mergeUniqueSuggestions(categories?.levels || [], LEVEL_EXTRA_SUGGESTIONS)
+    );
+    comboApi.setOptions(
+      'experienceReq',
+      mergeUniqueSuggestions(EXPERIENCE_PRESETS, categories?.experiences || [])
+    );
+  }
 
   const setButtonsDisabled = (disabled) => {
     dialog?.querySelectorAll('[data-ej-submit]').forEach((btn) => {

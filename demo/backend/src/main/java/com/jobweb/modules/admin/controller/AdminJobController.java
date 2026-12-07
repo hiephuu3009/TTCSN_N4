@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -55,5 +56,17 @@ public class AdminJobController {
                 adminJobService.moderateJob(principal.getId(), id, request, AuditLogService.extractClientIp(httpRequest)),
                 "Đã cập nhật trạng thái kiểm duyệt tin tuyển dụng."
         );
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Xóa mềm tin tuyển dụng (chuyển vào Thùng rác 30 ngày, thông báo NTD & ghi Audit Log)")
+    public ApiResponse<Void> deleteJob(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long id,
+            @RequestParam(value = "reason", required = false) String reason,
+            HttpServletRequest httpRequest
+    ) {
+        adminJobService.deleteJob(principal.getId(), id, reason, AuditLogService.extractClientIp(httpRequest));
+        return ApiResponse.ok(null, "Đã chuyển tin tuyển dụng vào Thùng rác (lưu giữ 30 ngày).");
     }
 }

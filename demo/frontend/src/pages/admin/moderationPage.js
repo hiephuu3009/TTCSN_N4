@@ -250,6 +250,9 @@ export function renderAdminModerationPage({ appRoot, navigate }) {
                     </button>`
                   : ''
               }
+              <button type="button" class="btn btn-ghost btn-sm text-danger" data-mod-action="delete" data-id="${esc(row.id)}" title="Xóa tin tuyển dụng" aria-label="Xóa tin tuyển dụng">
+                ${icon('trash', 'icon-sm')}
+              </button>
             </div>
           `,
         },
@@ -357,6 +360,29 @@ export function renderAdminModerationPage({ appRoot, navigate }) {
         loadJobs();
       } catch (err) {
         toast.error(err?.message || 'Không thể thực hiện thao tác kiểm duyệt.');
+      }
+      return;
+    }
+
+    if (action === 'delete') {
+      const appHint =
+        Number(job.applicationCount) > 0
+          ? ` Lưu ý: Tin này hiện có ${job.applicationCount} hồ sơ ứng tuyển.`
+          : '';
+      const reason = await reasonModal({
+        title: 'Xóa tin tuyển dụng',
+        description: `Chuyển tin "${job.title}" vào Thùng rác (lưu giữ 30 ngày).${appHint} Lý do xóa sẽ được gửi tới Nhà tuyển dụng và ghi Audit Log.`,
+        label: 'Lý do xóa tin',
+        confirmLabel: 'Xác nhận xóa',
+        variant: 'danger',
+      });
+      if (!reason) return;
+      try {
+        await apiClient.delete(`/admin/jobs/${job.id}`, { params: { reason } });
+        toast.success('Đã chuyển tin tuyển dụng vào Thùng rác (30 ngày).');
+        loadJobs();
+      } catch (err) {
+        toast.error(err?.message || 'Không thể xóa tin tuyển dụng.');
       }
     }
   });
