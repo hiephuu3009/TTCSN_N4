@@ -115,6 +115,13 @@ function renderJobCard(job, { isSaved = false, isSaving = false, showSaveBtn = t
             ? `<span class="job-meta-pill">${esc(tCategory(job.industryName))}</span>`
             : ''
         }
+        ${
+          job.filled
+            ? `<span class="badge badge-amber">${icon('lock', 'icon-sm')}<span>Đã tuyển đủ</span></span>`
+            : job.hiredCount > 0
+              ? `<span class="job-meta-pill">${icon('users', 'icon-sm')}<span>Còn ${esc(job.remainingQuantity)}/${esc(job.quantity)} vị trí</span></span>`
+              : ''
+        }
       </div>
 
       <div class="job-card-footer">
@@ -409,8 +416,9 @@ export function renderHomePage({ appRoot, query, navigate }) {
     }
   };
 
-  const openJob = (jobId) => {
+  const openJob = (jobId, { autoApply = false } = {}) => {
     openJobDetailModal(jobId, {
+      autoApply,
       onOpenCompany: (companyId) => openCompany(companyId),
       onNavigate: (p) => navigate(p),
       onSavedChange: (changedJobId, isSaved) => {
@@ -735,11 +743,12 @@ export function renderHomePage({ appRoot, query, navigate }) {
   loadSavedIds();
   loadJobs();
 
-  // Deep link support: #/?job=123 or #/?company=2
+  // Deep link support: #/?job=123(&apply=1) or #/?company=2
   const deepJobId = Number(query?.get('job'));
+  const deepAutoApply = query?.get('apply') === '1';
   const deepCompanyId = Number(query?.get('company'));
   if (Number.isInteger(deepJobId) && deepJobId > 0) {
-    openJob(deepJobId);
+    openJob(deepJobId, { autoApply: deepAutoApply });
   } else if (Number.isInteger(deepCompanyId) && deepCompanyId > 0) {
     openCompany(deepCompanyId);
   }

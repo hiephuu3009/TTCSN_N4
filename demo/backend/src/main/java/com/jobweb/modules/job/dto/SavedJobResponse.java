@@ -22,6 +22,8 @@ public record SavedJobResponse(
         BigDecimal salaryMax,
         LocalDate deadline,
         boolean expired,
+        boolean filled,
+        int remainingQuantity,
         boolean alreadyApplied,
         boolean canApply,
         LocalDateTime savedAt

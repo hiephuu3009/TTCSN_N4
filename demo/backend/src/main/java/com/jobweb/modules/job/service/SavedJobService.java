@@ -155,10 +155,12 @@ public class SavedJobService {
             LocalDate today
     ) {
         boolean expired = job.getDeadline() != null && job.getDeadline().isBefore(today);
+        boolean filled = job.isFilled();
         boolean employerActive = employer != null
                 && employer.getDeletedAt() == null
                 && employer.getStatus() == UserStatus.ACTIVE;
         boolean canApply = !expired
+                && !filled
                 && job.getDeletedAt() == null
                 && job.getStatus() == JobStatus.APPROVED
                 && employerActive
@@ -184,6 +186,8 @@ public class SavedJobService {
                 job.getSalaryMax(),
                 job.getDeadline(),
                 expired,
+                filled,
+                job.getRemainingQuantity(),
                 alreadyApplied,
                 canApply,
                 row.getSavedAt()

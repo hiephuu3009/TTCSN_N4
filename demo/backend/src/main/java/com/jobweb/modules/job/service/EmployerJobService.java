@@ -126,6 +126,12 @@ public class EmployerJobService {
         EmployerProfile profile = employerProfileRepository.findById(employer.getId()).orElse(null);
 
         validateBusinessFields(request);
+        if (request.quantity() < job.getHiredCount()) {
+            throw AppException.badRequest(
+                    String.format("Số lượng tuyển không được nhỏ hơn số ứng viên đã tuyển (%d người).", job.getHiredCount()),
+                    Map.of("quantity", "Số lượng tuyển phải lớn hơn hoặc bằng số người đã tuyển (" + job.getHiredCount() + ").")
+            );
+        }
 
         JobStatus previousStatus = job.getStatus();
         applyFields(job, request);
@@ -349,6 +355,9 @@ public class EmployerJobService {
                 job.getLevel(),
                 job.getExperienceReq(),
                 job.getQuantity(),
+                job.getHiredCount(),
+                job.getRemainingQuantity(),
+                job.isFilled(),
                 job.getSalaryMin(),
                 job.getSalaryMax(),
                 job.getDescription(),

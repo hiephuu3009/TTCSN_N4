@@ -64,7 +64,7 @@ public class JobWebToolExecutor {
                     "parameters", Map.of(
                             "type", "OBJECT",
                             "properties", Map.of(
-                                    "status", propEnum("STRING", "Optional status filter.", List.of("SUBMITTED", "REVIEWING", "ACCEPTED", "INTERVIEW", "REJECTED", "WITHDRAWN"))
+                                    "status", propEnum("STRING", "Optional status filter.", List.of("SUBMITTED", "REVIEWING", "ACCEPTED", "INTERVIEW", "HIRED", "REJECTED", "WITHDRAWN"))
                             )
                     )
             ));
@@ -224,6 +224,9 @@ public class JobWebToolExecutor {
         result.put("workType", detail.workType());
         result.put("experienceReq", detail.experienceReq());
         result.put("quantity", detail.quantity());
+        result.put("hiredCount", detail.hiredCount());
+        result.put("remainingQuantity", detail.remainingQuantity());
+        result.put("filled", detail.filled());
         result.put("salaryMin", detail.salaryMin());
         result.put("salaryMax", detail.salaryMax());
         result.put("deadline", detail.deadline() == null ? null : detail.deadline().toString());
@@ -378,6 +381,8 @@ public class JobWebToolExecutor {
         map.put("experienceReq", job.experienceReq());
         map.put("salaryMin", job.salaryMin());
         map.put("salaryMax", job.salaryMax());
+        map.put("remainingQuantity", job.remainingQuantity());
+        map.put("filled", job.filled());
         map.put("deadline", job.deadline() == null ? null : job.deadline().toString());
         return map;
     }

@@ -47,6 +47,9 @@ function renderSavedJobCard(item, busyIds) {
   } else if (item.expired) {
     applyBtnLabel = 'Đã hết hạn';
     applyBtnIcon = 'clock';
+  } else if (item.filled) {
+    applyBtnLabel = 'Đã tuyển đủ';
+    applyBtnIcon = 'lock';
   } else if (!item.canApply) {
     applyBtnLabel = 'Ngừng tuyển';
     applyBtnIcon = 'lock';
@@ -113,6 +116,11 @@ function renderSavedJobCard(item, busyIds) {
         ${
           item.expired
             ? `<span class="badge badge-red">${icon('clock', 'icon-sm')}<span>Đã hết hạn</span></span>`
+            : ''
+        }
+        ${
+          item.filled
+            ? `<span class="badge badge-amber">${icon('lock', 'icon-sm')}<span>Đã tuyển đủ</span></span>`
             : ''
         }
       </div>
@@ -421,7 +429,8 @@ export function renderSavedJobsPage({ appRoot, navigate }) {
         if (!item || item.expired || !item.canApply || item.alreadyApplied) return;
         openApplyJobModal(item, {
           onSuccess: () => markJobApplied(jobId),
-          onGoToCvs: () => navigate('/seeker/cvs'),
+          onGoToCvs: (targetJobId) =>
+            navigate(`/seeker/cvs?action=create&returnApplyJobId=${encodeURIComponent(targetJobId || jobId)}`),
         });
       }
     }

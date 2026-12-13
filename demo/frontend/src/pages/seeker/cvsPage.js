@@ -699,6 +699,12 @@ export function renderSeekerCvsPage({ appRoot, query, navigate }) {
           toast.success('Đã tạo CV trực tuyến mới.');
         }
         modal.close();
+        const returnApplyJobId = Number(query?.get('returnApplyJobId'));
+        if (!isEdit && Number.isInteger(returnApplyJobId) && returnApplyJobId > 0) {
+          toast.info('Đang quay lại trang ứng tuyển với CV vừa tạo...');
+          navigate(`/?job=${encodeURIComponent(returnApplyJobId)}&apply=1`);
+          return;
+        }
         loadCvs();
       } catch (err) {
         if (err instanceof ApiError && err.errors) {
@@ -830,6 +836,12 @@ export function renderSeekerCvsPage({ appRoot, query, navigate }) {
           toast.success('Tải lên tệp CV thành công.');
         }
         modal.close();
+        const returnApplyJobId = Number(query?.get('returnApplyJobId'));
+        if (!isReplace && Number.isInteger(returnApplyJobId) && returnApplyJobId > 0) {
+          toast.info('Đang quay lại trang ứng tuyển với CV vừa tải lên...');
+          navigate(`/?job=${encodeURIComponent(returnApplyJobId)}&apply=1`);
+          return;
+        }
         loadCvs();
       } catch (err) {
         if (alertEl) {

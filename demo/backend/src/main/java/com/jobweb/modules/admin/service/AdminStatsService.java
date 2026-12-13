@@ -129,7 +129,7 @@ public class AdminStatsService {
                 .count();
 
         long totalApps = appsInRange.size();
-        long acceptedApps = appsInRange.stream().filter(a -> a.getStatus() == ApplicationStatus.ACCEPTED).count();
+        long acceptedApps = appsInRange.stream().filter(a -> a.getStatus() == ApplicationStatus.ACCEPTED || a.getStatus() == ApplicationStatus.HIRED).count();
         long interviewApps = appsInRange.stream().filter(a -> a.getStatus() == ApplicationStatus.INTERVIEW).count();
         long rejectedApps = appsInRange.stream().filter(a -> a.getStatus() == ApplicationStatus.REJECTED).count();
 

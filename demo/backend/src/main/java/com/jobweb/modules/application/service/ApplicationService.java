@@ -141,6 +141,10 @@ public class ApplicationService {
             throw AppException.badRequest("Tin tuyển dụng đã quá hạn nộp hồ sơ.");
         }
 
+        if (job.isFilled()) {
+            throw AppException.badRequest("Tin tuyển dụng này đã tuyển đủ số lượng, không còn tiếp nhận hồ sơ mới.");
+        }
+
         boolean alreadyApplied = applicationRepository.existsBySeekerIdAndJobIdAndStatusNot(
                 seekerId,
                 jobId,

@@ -143,6 +143,13 @@ function renderStatusBadge(job) {
           ? `<span class="badge badge-red">${icon('clock', 'icon-sm')}<span>Quá hạn</span></span>`
           : ''
       }
+      ${
+        job.filled
+          ? `<span class="badge badge-amber">${icon('lock', 'icon-sm')}<span>Đã tuyển đủ (${esc(job.hiredCount)}/${esc(job.quantity)})</span></span>`
+          : job.hiredCount > 0
+            ? `<span class="badge badge-blue">Đã tuyển ${esc(job.hiredCount)}/${esc(job.quantity)}</span>`
+            : ''
+      }
     </div>
   `;
 }

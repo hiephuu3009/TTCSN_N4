@@ -408,6 +408,91 @@ class AtsTimelineAndNotificationE2ETest {
         assertThat(publicCvs).allMatch(cv -> cv.isPublic() && cv.getCvType() == CvType.ONLINE);
     }
 
+    @Test
+    void hiredStatusShouldDecrementRemainingQuotaLockApplyAndDemoteInSearch() throws Exception {
+        String empToken = jwtProvider.generateAccessToken(employerA);
+        String seekerAToken = jwtProvider.generateAccessToken(seekerA);
+        String seekerBToken = jwtProvider.generateAccessToken(seekerB);
+
+        // Tạo tin A (cần 2 người — tạo trước) và tin B (cần 1 người — tạo sau nhưng sẽ tuyển đủ)
+        Long openJobId = createApprovedJobForEmployer(employerA, "Open Java Slot Position");
+        Long singleSlotJobId = createApprovedJobForEmployer(employerA, "Single Slot Java Architect");
+
+        Job singleJob = jobRepository.findById(singleSlotJobId).orElseThrow();
+        singleJob.setQuantity(1);
+        jobRepository.save(singleJob);
+
+        Long cvA = createOnlineCvViaApi(seekerAToken, "CV Seeker A", "Java", false);
+        Long cvB = createOnlineCvViaApi(seekerBToken, "CV Seeker B", "Java", false);
+
+        // Seeker A ứng tuyển vào tin cần 1 người
+        MvcResult applyRes = mockMvc.perform(post("/api/v1/applications")
+                        .header("Authorization", "Bearer " + seekerAToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("jobId", singleSlotJobId, "cvId", cvA))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Long appAId = readId(applyRes);
+
+        // NTD chuyển ứng viên A sang HIRED -> hiredCount=1, remainingQuantity=0, filled=true
+        mockMvc.perform(patch("/api/v1/employer/applications/" + appAId + "/status")
+                        .header("Authorization", "Bearer " + empToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "status", "HIRED",
+                                "employerFeedback", "Chào mừng bạn gia nhập đội ngũ!"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("HIRED"));
+
+        mockMvc.perform(get("/api/v1/jobs/" + singleSlotJobId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.quantity").value(1))
+                .andExpect(jsonPath("$.data.hiredCount").value(1))
+                .andExpect(jsonPath("$.data.remainingQuantity").value(0))
+                .andExpect(jsonPath("$.data.filled").value(true));
+
+        // Seeker B nộp vào tin đã đủ người -> bị khóa 400 Bad Request
+        mockMvc.perform(post("/api/v1/applications")
+                        .header("Authorization", "Bearer " + seekerBToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("jobId", singleSlotJobId, "cvId", cvB))))
+                .andExpect(status().isBadRequest());
+
+        // Tìm kiếm công khai -> tin còn chỗ (openJobId) được ưu tiên xếp TRÊN tin đã tuyển đủ (singleSlotJobId)
+        mockMvc.perform(get("/api/v1/jobs").param("sort", "newest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value(openJobId))
+                .andExpect(jsonPath("$.data[0].filled").value(false))
+                .andExpect(jsonPath("$.data[1].id").value(singleSlotJobId))
+                .andExpect(jsonPath("$.data[1].filled").value(true));
+
+        // Đã gửi thông báo APPLICATION_HIRED cho Seeker A và JOB_QUOTA_FILLED cho Employer A
+        assertThat(notificationRepository.findAll())
+                .anyMatch(n -> seekerA.getId().equals(n.getUserId()) && "APPLICATION_HIRED".equals(n.getType()));
+        assertThat(notificationRepository.findAll())
+                .anyMatch(n -> employerA.getId().equals(n.getUserId()) && "JOB_QUOTA_FILLED".equals(n.getType()));
+
+        // NTD chuyển lại ứng viên A khỏi HIRED -> giải phóng 1 suất, Seeker B có thể ứng tuyển lại
+        mockMvc.perform(patch("/api/v1/employer/applications/" + appAId + "/status")
+                        .header("Authorization", "Bearer " + empToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "REVIEWING"))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/jobs/" + singleSlotJobId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hiredCount").value(0))
+                .andExpect(jsonPath("$.data.remainingQuantity").value(1))
+                .andExpect(jsonPath("$.data.filled").value(false));
+
+        mockMvc.perform(post("/api/v1/applications")
+                        .header("Authorization", "Bearer " + seekerBToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("jobId", singleSlotJobId, "cvId", cvB))))
+                .andExpect(status().isCreated());
+    }
+
     // ==================== TEST HELPERS ====================
 
     private Long createApprovedJobForEmployer(User employer, String title) throws Exception {

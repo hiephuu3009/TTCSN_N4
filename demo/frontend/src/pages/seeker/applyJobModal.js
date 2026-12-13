@@ -280,6 +280,12 @@ export function openApplyJobModal(job, { onSuccess, onGoToCvs } = {}) {
       const { data } = await apiClient.get('/seeker/cvs');
       if (isDisposed) return;
       cvs = Array.isArray(data) ? data : [];
+      if (cvs.length === 0 && typeof onGoToCvs === 'function') {
+        toast.info('Bạn chưa có CV nào. Hệ thống chuyển sang trang tạo CV và sẽ tự quay lại ứng tuyển sau khi tạo xong.');
+        modal.close();
+        onGoToCvs(jobId);
+        return;
+      }
       renderCvOptions();
     } catch (err) {
       if (isDisposed) return;
@@ -382,7 +388,7 @@ export function openApplyJobModal(job, { onSuccess, onGoToCvs } = {}) {
       }
       if (action === 'go-cvs') {
         modal.close();
-        if (typeof onGoToCvs === 'function') onGoToCvs();
+        if (typeof onGoToCvs === 'function') onGoToCvs(jobId);
       }
     });
 

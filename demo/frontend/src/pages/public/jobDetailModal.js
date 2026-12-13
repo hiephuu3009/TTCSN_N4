@@ -45,12 +45,13 @@ const STATUS_LABELS = {
  */
 export function openJobDetailModal(
   jobId,
-  { onOpenCompany, onLoaded, onSavedChange, onApplied, onNavigate } = {}
+  { onOpenCompany, onLoaded, onSavedChange, onApplied, onNavigate, autoApply = false } = {}
 ) {
   let isDisposed = false;
   let currentJob = null;
   let isSaving = false;
   let unbind = null;
+  let pendingAutoApply = Boolean(autoApply);
 
   const modal = new AppModal({
     title: 'Chi tiết Tin tuyển dụng',
@@ -93,15 +94,19 @@ export function openJobDetailModal(
 
     const isSaved = Boolean(currentJob.saved);
     const isExpired = Boolean(currentJob.expired);
+    const isFilled = Boolean(currentJob.filled);
     const isApproved = currentJob.status === 'APPROVED';
     const isApplied = Boolean(currentJob.alreadyApplied);
-    const applyDisabled = isExpired || !isApproved || isApplied;
+    const applyDisabled = isExpired || isFilled || !isApproved || isApplied;
 
     let applyLabel = 'Ứng tuyển ngay';
     let applyIcon = 'send';
     if (isApplied) {
       applyLabel = 'Đã ứng tuyển';
       applyIcon = 'checkCircle';
+    } else if (isFilled) {
+      applyLabel = 'Đã tuyển đủ';
+      applyIcon = 'lock';
     } else if (isExpired) {
       applyLabel = 'Đã hết hạn';
       applyIcon = 'clock';
@@ -184,10 +189,15 @@ export function openJobDetailModal(
                     ${icon('clock', 'icon-sm')}
                     <span>Đã hết hạn</span>
                   </span>`
-                : `<span class="badge ${esc(statusInfo.cls)}">
-                    ${icon('checkCircle', 'icon-sm')}
-                    <span>${esc(statusInfo.label)}</span>
-                  </span>`
+                : job.filled
+                  ? `<span class="badge badge-amber">
+                      ${icon('lock', 'icon-sm')}
+                      <span>Đã tuyển đủ (${esc(job.hiredCount)}/${esc(job.quantity)})</span>
+                    </span>`
+                  : `<span class="badge ${esc(statusInfo.cls)}">
+                      ${icon('checkCircle', 'icon-sm')}
+                      <span>${esc(statusInfo.label)}</span>
+                    </span>`
             }
             ${
               job.industryName
@@ -214,7 +224,14 @@ export function openJobDetailModal(
               <span>Tin tuyển dụng này đã quá hạn nộp hồ sơ (${esc(formatDate(job.deadline))}).</span>
             </div>
           `
-          : ''
+          : job.filled
+            ? `
+              <div class="form-alert form-alert-warning mb-4">
+                ${icon('lock', 'icon-sm')}
+                <span>Tin tuyển dụng này đã tuyển đủ số lượng (${esc(job.hiredCount)}/${esc(job.quantity)}) và đã khóa nhận hồ sơ mới.</span>
+              </div>
+            `
+            : ''
       }
 
       <div class="detail-meta-grid">
@@ -242,7 +259,15 @@ export function openJobDetailModal(
         </div>
         <div class="detail-meta-tile">
           <div class="detail-meta-label">${icon('users', 'icon-sm')}<span>Số lượng tuyển</span></div>
-          <div class="detail-meta-value">${esc(job.quantity)} ứng viên</div>
+          <div class="detail-meta-value">
+            ${
+              job.filled
+                ? `Đã tuyển đủ (${esc(job.hiredCount)}/${esc(job.quantity)})`
+                : job.hiredCount > 0
+                  ? `Còn ${esc(job.remainingQuantity)}/${esc(job.quantity)} vị trí`
+                  : `${esc(job.quantity)} ứng viên`
+            }
+          </div>
         </div>
       </div>
 
@@ -360,7 +385,7 @@ export function openJobDetailModal(
   };
 
   const openApply = () => {
-    if (!currentJob || currentJob.expired || currentJob.status !== 'APPROVED' || currentJob.alreadyApplied) {
+    if (!currentJob || currentJob.expired || currentJob.filled || currentJob.status !== 'APPROVED' || currentJob.alreadyApplied) {
       return;
     }
     const { role } = getAuthState();
@@ -387,9 +412,12 @@ export function openJobDetailModal(
           onApplied(currentJob.id);
         }
       },
-      onGoToCvs: () => {
+      onGoToCvs: (targetJobId) => {
         modal.close();
-        if (typeof onNavigate === 'function') onNavigate('/seeker/cvs');
+        const returnId = targetJobId || currentJob?.id || jobId;
+        if (typeof onNavigate === 'function') {
+          onNavigate(`/seeker/cvs?action=create&returnApplyJobId=${encodeURIComponent(returnId)}`);
+        }
       },
     });
   };
@@ -403,6 +431,10 @@ export function openJobDetailModal(
       renderDetail(data);
       if (typeof onLoaded === 'function') {
         onLoaded(data);
+      }
+      if (pendingAutoApply) {
+        pendingAutoApply = false;
+        openApply();
       }
     } catch (err) {
       if (isDisposed) return;

@@ -7,6 +7,7 @@ public enum ApplicationStatus {
     REVIEWING,
     ACCEPTED,
     INTERVIEW,
+    HIRED,
     REJECTED,
     WITHDRAWN;
 
@@ -17,6 +18,7 @@ public enum ApplicationStatus {
             SUBMITTED,
             REVIEWING,
             ACCEPTED,
-            INTERVIEW
+            INTERVIEW,
+            HIRED
     );
 }

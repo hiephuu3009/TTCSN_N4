@@ -31,6 +31,7 @@ const EMPLOYER_TARGET_STATUSES = [
   { value: 'REVIEWING', label: 'Đang xem xét (REVIEWING)' },
   { value: 'ACCEPTED', label: 'Hồ sơ phù hợp (ACCEPTED)' },
   { value: 'INTERVIEW', label: 'Hẹn phỏng vấn (INTERVIEW)' },
+  { value: 'HIRED', label: 'Đã tuyển chính thức (HIRED)' },
   { value: 'REJECTED', label: 'Từ chối hồ sơ (REJECTED)' },
 ];
 

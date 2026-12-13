@@ -9,6 +9,7 @@ export const APPLICATION_STATUS_META = Object.freeze({
   REVIEWING: { label: 'Đang xem xét', cls: 'badge-amber' },
   ACCEPTED: { label: 'Phù hợp', cls: 'badge-green' },
   INTERVIEW: { label: 'Phỏng vấn', cls: 'badge-blue' },
+  HIRED: { label: 'Đã tuyển', cls: 'badge-green' },
   REJECTED: { label: 'Từ chối', cls: 'badge-red' },
   WITHDRAWN: { label: 'Đã rút hồ sơ', cls: 'badge-slate' },
 });
@@ -18,6 +19,7 @@ export const APPLICATION_STATUS_ORDER = [
   'REVIEWING',
   'ACCEPTED',
   'INTERVIEW',
+  'HIRED',
   'REJECTED',
   'WITHDRAWN',
 ];

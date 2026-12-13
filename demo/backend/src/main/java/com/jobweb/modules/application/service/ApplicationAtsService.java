@@ -48,6 +48,7 @@ public class ApplicationAtsService {
             ApplicationStatus.REVIEWING,
             ApplicationStatus.ACCEPTED,
             ApplicationStatus.INTERVIEW,
+            ApplicationStatus.HIRED,
             ApplicationStatus.REJECTED
     );
 
@@ -257,6 +258,25 @@ public class ApplicationAtsService {
         }
 
         ApplicationStatus previous = app.getStatus();
+        boolean quotaJustFilled = false;
+        if (targetStatus == ApplicationStatus.HIRED && previous != ApplicationStatus.HIRED) {
+            if (job.isFilled()) {
+                throw AppException.badRequest(
+                        String.format(
+                                "Tin tuyển dụng \"%s\" đã tuyển đủ số lượng (%d/%d). Vui lòng tăng số lượng tuyển trước khi tuyển thêm.",
+                                job.getTitle(), job.getHiredCount(), job.getQuantity()
+                        ),
+                        Map.of("status", "Tin tuyển dụng đã tuyển đủ chỉ tiêu.")
+                );
+            }
+            job.setHiredCount(job.getHiredCount() + 1);
+            job = jobRepository.save(job);
+            quotaJustFilled = job.isFilled();
+        } else if (previous == ApplicationStatus.HIRED && targetStatus != ApplicationStatus.HIRED) {
+            job.setHiredCount(Math.max(0, job.getHiredCount() - 1));
+            job = jobRepository.save(job);
+        }
+
         app.setStatus(targetStatus);
         if (feedback != null) {
             app.setEmployerFeedback(feedback);
@@ -282,6 +302,19 @@ public class ApplicationAtsService {
                 : "Nhà tuyển dụng";
 
         sendSeekerStatusNotification(saved, job, companyName, targetStatus, feedback);
+
+        if (quotaJustFilled) {
+            Notification quotaNotif = new Notification();
+            quotaNotif.setUserId(employerId);
+            quotaNotif.setType("JOB_QUOTA_FILLED");
+            quotaNotif.setTitle("Tin tuyển dụng đã tuyển đủ số lượng");
+            quotaNotif.setContent(String.format(
+                    "Tin tuyển dụng \"%s\" đã đạt chỉ tiêu %d/%d ứng viên. Nút ứng tuyển đã được khóa và tin được giảm ưu tiên đề xuất.",
+                    job.getTitle(), job.getHiredCount(), job.getQuantity()
+            ));
+            quotaNotif.setReferenceUrl("/employer/jobs");
+            notificationRepository.save(quotaNotif);
+        }
 
         User seekerUser = userRepository.findById(saved.getSeekerId()).orElse(null);
         SeekerProfile seekerProfile = seekerProfileRepository.findById(saved.getSeekerId()).orElse(null);
@@ -320,7 +353,7 @@ public class ApplicationAtsService {
         if (parsed == null || !EMPLOYER_ALLOWED_TARGETS.contains(parsed)) {
             throw AppException.badRequest(
                     "Trạng thái cập nhật không hợp lệ.",
-                    Map.of("status", "Chỉ hỗ trợ chuyển sang REVIEWING, ACCEPTED, INTERVIEW hoặc REJECTED.")
+                    Map.of("status", "Chỉ hỗ trợ chuyển sang REVIEWING, ACCEPTED, INTERVIEW, HIRED hoặc REJECTED.")
             );
         }
         return parsed;
@@ -351,6 +384,9 @@ public class ApplicationAtsService {
                 String base = String.format("Mời phỏng vấn lúc %s tại %s.", timeText, app.getInterviewLocation());
                 yield StringUtils.hasText(feedback) ? base + " Ghi chú: " + feedback : base;
             }
+            case HIRED -> StringUtils.hasText(feedback)
+                    ? "Đã tuyển chính thức: " + feedback
+                    : "Nhà tuyển dụng đã xác nhận tuyển dụng ứng viên cho vị trí này.";
             case REJECTED -> "Từ chối hồ sơ. Phản hồi: " + feedback;
             default -> "Cập nhật trạng thái hồ sơ.";
         };
@@ -388,6 +424,15 @@ public class ApplicationAtsService {
                 content = String.format(
                         "%s mời bạn phỏng vấn vị trí \"%s\" vào lúc %s tại %s.",
                         companyName, job.getTitle(), timeText, app.getInterviewLocation()
+                );
+            }
+            case HIRED -> {
+                title = "Chúc mừng! Bạn đã được tuyển dụng";
+                content = String.format(
+                        "%s đã xác nhận tuyển dụng bạn vào vị trí \"%s\"%s",
+                        companyName,
+                        job.getTitle(),
+                        StringUtils.hasText(feedback) ? ". Ghi chú: " + feedback : "."
                 );
             }
             case REJECTED -> {

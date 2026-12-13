@@ -89,6 +89,7 @@ export const EN_MESSAGES = {
     REVIEWING: 'Reviewing',
     ACCEPTED: 'Shortlisted',
     INTERVIEW: 'Interview',
+    HIRED: 'Hired',
     REJECTED: 'Rejected',
     WITHDRAWN: 'Withdrawn',
   },

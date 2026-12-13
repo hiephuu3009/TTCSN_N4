@@ -89,6 +89,7 @@ export const VI_MESSAGES = {
     REVIEWING: 'Đang xem xét',
     ACCEPTED: 'Phù hợp',
     INTERVIEW: 'Phỏng vấn',
+    HIRED: 'Đã tuyển',
     REJECTED: 'Từ chối',
     WITHDRAWN: 'Đã rút hồ sơ',
   },

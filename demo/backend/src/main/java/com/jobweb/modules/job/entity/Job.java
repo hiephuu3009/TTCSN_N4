@@ -38,6 +38,9 @@ public class Job {
     @Column(name = "quantity", nullable = false)
     private int quantity = 1;
 
+    @Column(name = "hired_count", nullable = false)
+    private int hiredCount = 0;
+
     @Column(name = "salary_min", nullable = false, precision = 15, scale = 2)
     private BigDecimal salaryMin;
 
@@ -162,6 +165,22 @@ public class Job {
 
     public void setQuantity(int quantity) {
         this.quantity = quantity;
+    }
+
+    public int getHiredCount() {
+        return hiredCount;
+    }
+
+    public void setHiredCount(int hiredCount) {
+        this.hiredCount = Math.max(0, hiredCount);
+    }
+
+    public int getRemainingQuantity() {
+        return Math.max(0, this.quantity - this.hiredCount);
+    }
+
+    public boolean isFilled() {
+        return this.hiredCount >= this.quantity;
     }
 
     public BigDecimal getSalaryMin() {

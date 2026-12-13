@@ -126,7 +126,7 @@ public class JobSearchRepository {
             return new PageImpl<>(List.of(), pageable, total);
         }
 
-        String orderBy = c.sort().orderBy();
+        String orderBy = "CASE WHEN j.hired_count >= j.quantity THEN 1 ELSE 0 END ASC, " + c.sort().orderBy();
         Query dataQuery = entityManager.createNativeQuery("SELECT j.*" + where + " ORDER BY " + orderBy, Job.class);
         params.forEach(dataQuery::setParameter);
         dataQuery.setFirstResult(c.page() * c.size());
