@@ -14,8 +14,4 @@ Nhóm: 4
 
  Dự án: Xây dựng hệ thống website hỗ trợ tìm kiếm và tuyển dụng việc làm
 
- Ngôn ngữ sử dụng:
-- HTML
-- CSS
-- JavaScript
 
