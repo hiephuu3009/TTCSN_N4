@@ -368,7 +368,7 @@ export function openRegisterModal({
         </div>
 
         <button type="submit" class="btn btn-primary w-full" data-register-submit>
-          <span>Đăng Ký</span>
+          <span>Tạo tài khoản</span>
         </button>
 
         <div class="auth-switch-hint">
