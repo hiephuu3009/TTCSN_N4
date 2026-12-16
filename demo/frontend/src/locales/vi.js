@@ -191,7 +191,7 @@ export const VI_MESSAGES = {
     emailLabel: 'Email',
     phoneLabel: 'Số điện thoại',
     confirmPasswordLabel: 'Nhập lại mật khẩu',
-    registerSubmit: 'Tạo tài khoản',
+    registerSubmit: 'Đăng Ký',
     registering: 'Đang tạo tài khoản...',
     hasAccount: 'Đã có tài khoản?',
     loginNow: 'Đăng nhập ngay',
