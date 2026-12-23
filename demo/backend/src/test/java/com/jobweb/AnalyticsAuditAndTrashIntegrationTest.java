@@ -1,5 +1,7 @@
 package com.jobweb;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jobweb.modules.admin.entity.AuditLog;
 import com.jobweb.modules.admin.repository.AuditLogRepository;
 import com.jobweb.modules.admin.service.TrashService;
@@ -170,6 +172,60 @@ class AnalyticsAuditAndTrashIntegrationTest {
     @AfterEach
     void tearDown() {
         cleanAll();
+    }
+
+    @Test
+    void dailyStatsIncludeEmptyDaysAndExportOnlySelectedDates() throws Exception {
+        String auth = "Bearer " + jwtProvider.generateAccessToken(adminUser);
+        String date = seekerUser.getCreatedAt().toLocalDate().toString();
+        mockMvc.perform(get("/api/v1/admin/stats").header("Authorization", auth)
+                        .param("granularity", "DAY").param("fromDate", date).param("toDate", date))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.detailedDailySeries", hasSize(1)))
+                .andExpect(jsonPath("$.data.detailedDailySeries[0].date").value(date))
+                .andExpect(jsonPath("$.data.detailedDailySeries[0].seekers").value(2))
+                .andExpect(jsonPath("$.data.detailedDailySeries[0].employers").value(1))
+                .andExpect(jsonPath("$.data.detailedDailySeries[0].approvedJobs").value(1))
+                .andExpect(jsonPath("$.data.detailedDailySeries[0].totalApplications").value(1))
+                .andExpect(jsonPath("$.data.detailedDailySeries[0].interviewApplications").value(1));
+
+        mockMvc.perform(get("/api/v1/admin/stats").header("Authorization", auth)
+                        .param("granularity", "DAY").param("fromDate", "2024-02-28").param("toDate", "2024-03-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.detailedDailySeries", hasSize(3)))
+                .andExpect(jsonPath("$.data.detailedDailySeries[1].date").value("2024-02-29"))
+                .andExpect(jsonPath("$.data.detailedDailySeries[1].totalJobs").value(0));
+
+        mockMvc.perform(get("/api/v1/admin/stats").header("Authorization", auth)
+                        .param("granularity", "DAY").param("period", "TODAY"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.detailedDailySeries[0].date").value(TODAY.toString()));
+
+        MvcResult week = mockMvc.perform(get("/api/v1/admin/stats").header("Authorization", auth)
+                        .param("granularity", "DAY").param("period", "7D"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.detailedDailySeries", hasSize(7)))
+                .andExpect(jsonPath("$.data.detailedDailySeries[0].date").value(TODAY.minusDays(6).toString()))
+                .andExpect(jsonPath("$.data.detailedDailySeries[6].date").value(TODAY.toString()))
+                .andReturn();
+        JsonNode data = new ObjectMapper().readTree(week.getResponse().getContentAsByteArray()).get("data");
+        for (String metric : new String[]{"totalUsers", "totalJobs", "approvedJobs", "totalApplications",
+                "acceptedApplications", "interviewApplications"}) {
+            long sum = 0;
+            for (JsonNode day : data.get("detailedDailySeries")) {
+                sum += day.get(metric).asLong();
+            }
+            assertThat(sum).as(metric).isEqualTo(data.get(metric).asLong());
+        }
+
+        String csv = mockMvc.perform(get("/api/v1/admin/stats/export").header("Authorization", auth)
+                        .param("granularity", "DAY").param("fromDate", date).param("toDate", date))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(csv).contains("SỐ LIỆU THEO NGÀY", "\r\n" + date + ",").doesNotContain("12 THÁNG");
+
+        mockMvc.perform(get("/api/v1/admin/stats").header("Authorization", auth)
+                        .param("granularity", "DAY").param("fromDate", "2000-01-01").param("toDate", "2020-01-01"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

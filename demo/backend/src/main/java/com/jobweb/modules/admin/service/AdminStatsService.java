@@ -1,7 +1,9 @@
 package com.jobweb.modules.admin.service;
 
 import com.jobweb.common.AppException;
+import com.jobweb.modules.admin.dto.AdminStatsQuery;
 import com.jobweb.modules.admin.dto.AdminStatsResponse;
+import com.jobweb.modules.admin.dto.AdminStatsResponse.DetailedDailyPoint;
 import com.jobweb.modules.admin.dto.AdminStatsResponse.DetailedMonthlyPoint;
 import com.jobweb.modules.admin.dto.AdminStatsResponse.MonthlyMetricPoint;
 import com.jobweb.modules.admin.dto.AdminStatsResponse.StatusSlice;
@@ -85,8 +87,13 @@ public class AdminStatsService {
     }
 
     @Transactional(readOnly = true)
-    public AdminStatsResponse getStats(String periodRaw, LocalDate fromDateRaw, LocalDate toDateRaw) {
-        DateRange range = resolveDateRange(periodRaw, fromDateRaw, toDateRaw);
+    public AdminStatsResponse getStats(AdminStatsQuery query) {
+        DateRange range = resolveDateRange(query.period(), query.fromDate(), query.toDate());
+        boolean daily = query.granularity() == AdminStatsQuery.Granularity.DAY;
+        if (daily && range.toDate().toEpochDay() - range.fromDate().toEpochDay() >= 3660) {
+            String error = msg("stats.daily.range", "Chọn tối đa 3660 ngày.", LocaleContextHolder.getLocale());
+            throw AppException.badRequest(error, Map.of("toDate", error));
+        }
 
         List<User> allUsers = userRepository.findByDeletedAtIsNullOrderByCreatedAtDescIdDesc();
         List<Job> allJobs = jobRepository.findByDeletedAtIsNullOrderByUpdatedAtDescIdDesc();
@@ -138,85 +145,56 @@ public class AdminStatsService {
         double activeJobRate = jobsInRange.isEmpty() ? 0.0 : round1((activeOpenJobs * 100.0) / jobsInRange.size());
         double avgAppsPerJob = jobsInRange.isEmpty() ? 0.0 : round1((double) totalApps / jobsInRange.size());
 
-        // 12-month series ending at range.toDate()
+        // Keep the existing 12-month API series independent of the daily filter.
         YearMonth endMonth = YearMonth.from(range.toDate());
-        Map<YearMonth, long[]> buckets = new LinkedHashMap<>();
+        Map<YearMonth, Counts> months = new LinkedHashMap<>();
         for (int i = 11; i >= 0; i--) {
-            buckets.put(endMonth.minusMonths(i), new long[]{0L, 0L, 0L});
+            months.put(endMonth.minusMonths(i), new Counts());
         }
-        for (Job j : allJobs) {
-            if (j.getCreatedAt() != null) {
-                long[] b = buckets.get(YearMonth.from(j.getCreatedAt()));
-                if (b != null) b[0]++;
-            }
+        Map<LocalDate, Counts> days = new LinkedHashMap<>();
+        if (daily) {
+            range.fromDate().datesUntil(range.toDate()).forEach(date -> days.put(date, new Counts()));
+            days.put(range.toDate(), new Counts());
         }
-        for (Application a : allApps) {
-            if (a.getCreatedAt() != null) {
-                long[] b = buckets.get(YearMonth.from(a.getCreatedAt()));
-                if (b != null) b[1]++;
-            }
+        for (User user : allUsers) {
+            if (user.getCreatedAt() == null) continue;
+            LocalDate date = user.getCreatedAt().toLocalDate();
+            Counts month = months.get(YearMonth.from(date));
+            if (month != null) month.add(user);
+            Counts day = days.get(date);
+            if (day != null) day.add(user);
         }
-        for (User u : allUsers) {
-            if (u.getCreatedAt() != null) {
-                long[] b = buckets.get(YearMonth.from(u.getCreatedAt()));
-                if (b != null) b[2]++;
-            }
+        for (Job job : allJobs) {
+            if (job.getCreatedAt() == null) continue;
+            LocalDate date = job.getCreatedAt().toLocalDate();
+            Counts month = months.get(YearMonth.from(date));
+            if (month != null) month.add(job);
+            Counts day = days.get(date);
+            if (day != null) day.add(job);
         }
-        List<MonthlyMetricPoint> monthlySeries = buckets.entrySet().stream()
-                .map(e -> new MonthlyMetricPoint(
-                        e.getKey().format(MONTH_LABEL),
-                        e.getValue()[0],
-                        e.getValue()[1],
-                        e.getValue()[2]
-                ))
-                .toList();
-
-        // Detailed 12-month series (seekers, employers, totalJobs, approvedJobs, totalApps, acceptedApps, interviewApps)
-        Map<YearMonth, long[]> detailedBuckets = new LinkedHashMap<>();
-        if ("THIS_YEAR".equals(range.period()) || "LAST_YEAR".equals(range.period())) {
-            int targetYear = range.fromDate().getYear();
-            for (int m = 1; m <= 12; m++) {
-                detailedBuckets.put(YearMonth.of(targetYear, m), new long[7]);
-            }
-        } else {
-            for (int i = 11; i >= 0; i--) {
-                detailedBuckets.put(endMonth.minusMonths(i), new long[7]);
-            }
+        for (Application app : allApps) {
+            if (app.getCreatedAt() == null) continue;
+            LocalDate date = app.getCreatedAt().toLocalDate();
+            Counts month = months.get(YearMonth.from(date));
+            if (month != null) month.add(app);
+            Counts day = days.get(date);
+            if (day != null) day.add(app);
         }
-        for (User u : allUsers) {
-            if (u.getCreatedAt() == null) continue;
-            long[] b = detailedBuckets.get(YearMonth.from(u.getCreatedAt()));
-            if (b == null) continue;
-            if (u.getRole() == Role.SEEKER) b[0]++;
-            else if (u.getRole() == Role.EMPLOYER) b[1]++;
+        List<MonthlyMetricPoint> monthlySeries = new ArrayList<>();
+        months.forEach((month, c) -> monthlySeries.add(new MonthlyMetricPoint(
+                month.format(MONTH_LABEL), c.jobs, c.apps, c.users)));
+        List<DetailedMonthlyPoint> detailedMonthlySeries = new ArrayList<>();
+        YearMonth firstMonth = "THIS_YEAR".equals(range.period())
+                ? YearMonth.from(range.fromDate()) : endMonth.minusMonths(11);
+        for (int i = 0; i < 12; i++) {
+            YearMonth month = firstMonth.plusMonths(i);
+            Counts c = months.getOrDefault(month, new Counts());
+            detailedMonthlySeries.add(new DetailedMonthlyPoint(month.format(MONTH_LABEL),
+                    c.seekers, c.employers, c.jobs, c.approved, c.apps, c.accepted, c.interviews));
         }
-        for (Job j : allJobs) {
-            if (j.getCreatedAt() == null) continue;
-            long[] b = detailedBuckets.get(YearMonth.from(j.getCreatedAt()));
-            if (b == null) continue;
-            b[2]++;
-            if (j.getStatus() == JobStatus.APPROVED) b[3]++;
-        }
-        for (Application a : allApps) {
-            if (a.getCreatedAt() == null) continue;
-            long[] b = detailedBuckets.get(YearMonth.from(a.getCreatedAt()));
-            if (b == null) continue;
-            b[4]++;
-            if (a.getStatus() == ApplicationStatus.ACCEPTED) b[5]++;
-            if (a.getStatus() == ApplicationStatus.INTERVIEW) b[6]++;
-        }
-        List<DetailedMonthlyPoint> detailedMonthlySeries = detailedBuckets.entrySet().stream()
-                .map(e -> new DetailedMonthlyPoint(
-                        e.getKey().format(MONTH_LABEL),
-                        e.getValue()[0],
-                        e.getValue()[1],
-                        e.getValue()[2],
-                        e.getValue()[3],
-                        e.getValue()[4],
-                        e.getValue()[5],
-                        e.getValue()[6]
-                ))
-                .toList();
+        List<DetailedDailyPoint> detailedDailySeries = new ArrayList<>();
+        days.forEach((date, c) -> detailedDailySeries.add(new DetailedDailyPoint(date, c.users,
+                c.seekers, c.employers, c.jobs, c.approved, c.apps, c.accepted, c.interviews)));
 
         // Job status breakdown
         Locale locale = LocaleContextHolder.getLocale();
@@ -244,6 +222,7 @@ public class AdminStatsService {
                 ApplicationStatus.ACCEPTED,
                 ApplicationStatus.INTERVIEW,
                 ApplicationStatus.REJECTED,
+                ApplicationStatus.HIRED,
                 ApplicationStatus.WITHDRAWN
         )) {
             String label = msg("app.status." + st.name(), APP_LABELS.getOrDefault(st, st.name()), locale);
@@ -274,13 +253,14 @@ public class AdminStatsService {
                 activeJobRate,
                 avgAppsPerJob,
                 detailedMonthlySeries,
+                detailedDailySeries,
                 userRoleBreakdown
         );
     }
 
     @Transactional(readOnly = true)
-    public byte[] exportStatsCsv(String periodRaw, LocalDate fromDateRaw, LocalDate toDateRaw) {
-        AdminStatsResponse stats = getStats(periodRaw, fromDateRaw, toDateRaw);
+    public byte[] exportStatsCsv(AdminStatsQuery query) {
+        AdminStatsResponse stats = getStats(query);
         Locale locale = LocaleContextHolder.getLocale();
 
         StringBuilder sb = new StringBuilder();
@@ -305,13 +285,25 @@ public class AdminStatsService {
         sb.append(csvCell(msg("stats.csv.kpi.acceptRate", "Tỷ lệ tiếp nhận / phù hợp (%)", locale))).append(',').append(stats.acceptRatePercent()).append("%\r\n");
         sb.append(csvCell(msg("stats.csv.kpi.interviewRate", "Tỷ lệ mời phỏng vấn (%)", locale))).append(',').append(stats.interviewRatePercent()).append("%\r\n\r\n");
 
-        sb.append(msg("stats.csv.section.monthly", "2. SỐ LIỆU THEO 12 THÁNG", locale)).append("\r\n");
-        sb.append(msg("stats.csv.header.monthly", "Tháng,Tin tuyển dụng,Hồ sơ ứng tuyển,Người dùng mới", locale)).append("\r\n");
-        for (MonthlyMetricPoint p : stats.monthlySeries()) {
-            sb.append(csvCell(p.month())).append(',')
-                    .append(p.jobs()).append(',')
-                    .append(p.applications()).append(',')
-                    .append(p.users()).append("\r\n");
+        if (!stats.detailedDailySeries().isEmpty()) {
+            sb.append(msg("stats.csv.section.daily", "2. DAILY ACTIVITY", locale)).append("\r\n");
+            sb.append(msg("stats.csv.header.daily", "Date,Users,Seekers,Employers,Jobs,Approved,Applications,Accepted,Interviews", locale)).append("\r\n");
+            for (DetailedDailyPoint p : stats.detailedDailySeries()) {
+                sb.append(p.date()).append(',').append(p.totalUsers()).append(',').append(p.seekers())
+                        .append(',').append(p.employers()).append(',').append(p.totalJobs())
+                        .append(',').append(p.approvedJobs()).append(',').append(p.totalApplications())
+                        .append(',').append(p.acceptedApplications()).append(',').append(p.interviewApplications())
+                        .append("\r\n");
+            }
+        } else {
+            sb.append(msg("stats.csv.section.monthly", "2. SỐ LIỆU THEO 12 THÁNG", locale)).append("\r\n");
+            sb.append(msg("stats.csv.header.monthly", "Tháng,Tin tuyển dụng,Hồ sơ ứng tuyển,Người dùng mới", locale)).append("\r\n");
+            for (MonthlyMetricPoint p : stats.monthlySeries()) {
+                sb.append(csvCell(p.month())).append(',')
+                        .append(p.jobs()).append(',')
+                        .append(p.applications()).append(',')
+                        .append(p.users()).append("\r\n");
+            }
         }
 
         sb.append("\r\n").append(msg("stats.csv.section.jobStatus", "3. CƠ CẤU TRẠNG THÁI TIN TUYỂN DỤNG", locale)).append("\r\n");
@@ -356,6 +348,7 @@ public class AdminStatsService {
 
         String period = StringUtils.hasText(periodRaw) ? periodRaw.trim().toUpperCase(Locale.ROOT) : "12M";
         return switch (period) {
+            case "TODAY" -> new DateRange(today, today, "TODAY");
             case "7D" -> new DateRange(today.minusDays(6), today, "7D");
             case "30D" -> new DateRange(today.minusDays(29), today, "30D");
             case "90D" -> new DateRange(today.minusDays(89), today, "90D");
@@ -370,7 +363,7 @@ public class AdminStatsService {
             case "12M" -> new DateRange(today.minusMonths(11).withDayOfMonth(1), today, "12M");
             default -> throw AppException.badRequest(
                     "Kỳ thống kê không hợp lệ.",
-                    Map.of("period", "Chỉ hỗ trợ 7D, 30D, 90D, 12M, THIS_MONTH, THIS_QUARTER, THIS_YEAR, LAST_YEAR hoặc ALL.")
+                    Map.of("period", "Chỉ hỗ trợ TODAY, 7D, 30D, 90D, 12M, THIS_MONTH, THIS_QUARTER, THIS_YEAR, LAST_YEAR hoặc ALL.")
             );
         };
     }
@@ -401,6 +394,27 @@ public class AdminStatsService {
             return "\"" + escaped + "\"";
         }
         return escaped;
+    }
+
+    private static final class Counts {
+        long users, seekers, employers, jobs, approved, apps, accepted, interviews;
+
+        void add(User user) {
+            users++;
+            if (user.getRole() == Role.SEEKER) seekers++;
+            if (user.getRole() == Role.EMPLOYER) employers++;
+        }
+
+        void add(Job job) {
+            jobs++;
+            if (job.getStatus() == JobStatus.APPROVED) approved++;
+        }
+
+        void add(Application app) {
+            apps++;
+            if (app.getStatus() == ApplicationStatus.ACCEPTED || app.getStatus() == ApplicationStatus.HIRED) accepted++;
+            if (app.getStatus() == ApplicationStatus.INTERVIEW) interviews++;
+        }
     }
 
     private record DateRange(LocalDate fromDate, LocalDate toDate, String period) {

@@ -17,6 +17,7 @@ D:\công việc\ttcsn\TTCSN_N4\demo\backend\src\main\java\com\jobweb\modules\adm
 D:\công việc\ttcsn\TTCSN_N4\demo\backend\src\main\java\com\jobweb\modules\admin\dto\AdminCategoryResponse.java
 D:\công việc\ttcsn\TTCSN_N4\demo\backend\src\main\java\com\jobweb\modules\admin\dto\AdminDeleteUserResponse.java
 D:\công việc\ttcsn\TTCSN_N4\demo\backend\src\main\java\com\jobweb\modules\admin\dto\AdminJobResponse.java
+D:\công việc\ttcsn\TTCSN_N4\demo\backend\src\main\java\com\jobweb\modules\admin\dto\AdminStatsQuery.java
 D:\công việc\ttcsn\TTCSN_N4\demo\backend\src\main\java\com\jobweb\modules\admin\dto\AdminStatsResponse.java
 D:\công việc\ttcsn\TTCSN_N4\demo\backend\src\main\java\com\jobweb\modules\admin\dto\AdminUpdateUserRequest.java
 D:\công việc\ttcsn\TTCSN_N4\demo\backend\src\main\java\com\jobweb\modules\admin\dto\AdminUserResponse.java

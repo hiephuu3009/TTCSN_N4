@@ -2161,6 +2161,44 @@
   align-items: start;
 }
 
+.stats-daily-table {
+  max-height: 32rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-daily-table thead th {
+  position: sticky;
+  top: 0;
+  white-space: normal;
+}
+
+.stats-daily-table tbody th {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--bd);
+  white-space: nowrap;
+}
+
+@media print {
+  .stats-daily-table {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .stats-daily-table .data-table tr > * {
+    padding: 0.25rem;
+    font-size: 0.65rem;
+    letter-spacing: normal;
+  }
+
+  #admin-stats-body .sv-res {
+    display: block;
+  }
+
+  #admin-stats-body .chart-svg {
+    min-width: 0;
+  }
+}
+
 .chart-wrap {
   width: 100%;
   overflow-x: auto;

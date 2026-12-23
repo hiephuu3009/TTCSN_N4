@@ -27,6 +27,7 @@ public record AdminStatsResponse(
         double activeJobRatePercent,
         double avgApplicationsPerJob,
         List<DetailedMonthlyPoint> detailedMonthlySeries,
+        List<DetailedDailyPoint> detailedDailySeries,
         List<StatusSlice> userRoleBreakdown
 ) {
     public record MonthlyMetricPoint(
@@ -39,6 +40,19 @@ public record AdminStatsResponse(
 
     public record DetailedMonthlyPoint(
             String month,
+            long seekers,
+            long employers,
+            long totalJobs,
+            long approvedJobs,
+            long totalApplications,
+            long acceptedApplications,
+            long interviewApplications
+    ) {
+    }
+
+    public record DetailedDailyPoint(
+            LocalDate date,
+            long totalUsers,
             long seekers,
             long employers,
             long totalJobs,

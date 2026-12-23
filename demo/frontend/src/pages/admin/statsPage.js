@@ -19,6 +19,41 @@ import { openChangePasswordModal, performLogout } from '../auth/authModals.js';
 
 const TAB_KEYS = ['users', 'jobs', 'applications', 'conversion'];
 
+const DAYS_PER_CHART = 10;
+const DAILY_PERIODS = ['TODAY', '7D', '30D', '90D', 'THIS_MONTH', 'THIS_QUARTER'];
+
+function displayDate(date) {
+  return date.split('-').reverse().join('/');
+}
+
+function renderDailyTable(days, mode) {
+  const users = [['kpiUsers', 'totalUsers'], ['seriesSeekers', 'seekers'], ['seriesEmployers', 'employers']];
+  const jobs = [['seriesJobsPosted', 'totalJobs'], ['seriesJobsApproved', 'approvedJobs']];
+  const applications = [['seriesAppsSubmitted', 'totalApplications'], ['seriesAppsAccepted', 'acceptedApplications'],
+    ['seriesAppsInterview', 'interviewApplications']];
+  const conversion = [...applications, ['acceptPct', 'acceptPct'], ['interviewPct', 'interviewPct']];
+  const columns = { users, jobs, applications, conversion }[mode] || [...users, ...jobs, ...applications];
+  return `
+    <section class="sv-panel mt-4">
+      <h3 class="sv-panel-title">${esc(t('adminStats.dailyDetails'))}</h3>
+      <p class="text-sm text-muted mb-3">${esc(t('adminStats.dailyNote'))}</p>
+      <div class="table-wrap stats-daily-table">
+        <table class="data-table">
+          <thead><tr><th scope="col">${esc(t('adminStats.day'))}</th>
+            ${columns.map(([key]) => `<th scope="col">${esc(t('adminStats.' + key))}</th>`).join('')}
+          </tr></thead>
+          <tbody>${[...days].reverse().map((day) => {
+            const percent = (count) => day.totalApplications ? Math.round(count * 1000 / day.totalApplications) / 10 : 0;
+            const values = { ...day, acceptPct: percent(day.acceptedApplications + day.interviewApplications),
+              interviewPct: percent(day.interviewApplications) };
+            return `<tr><th scope="row">${esc(displayDate(day.date))}</th>
+              ${columns.map(([, field]) => `<td>${esc(values[field])}</td>`).join('')}</tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
 function getTabMeta(tabKey) {
   const map = {
     users: {
@@ -55,9 +90,12 @@ function getTabMeta(tabKey) {
 
 export function renderAdminStatsPage({ appRoot, query, navigate }) {
   const initialTab = query?.get('tab') || '';
-  let activeTab = TAB_KEYS.includes(initialTab) ? initialTab : '';
+  const activeTab = TAB_KEYS.includes(initialTab) ? initialTab : '';
   let activeCategory = activeTab || 'all';
   let lastStats = null;
+  let chartOffset = 0;
+  let requestId = 0;
+  let appliedParams = new URLSearchParams();
 
   const { mainEl, cleanup } = renderWorkspaceLayout(appRoot, {
     workspaceType: ROLES.ADMIN,
@@ -75,6 +113,7 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
             <div class="form-group" style="margin: 0;">
               <label class="form-label" for="stats-period">${esc(t('adminStats.periodLabel'))}</label>
               <select id="stats-period" name="period" class="form-select">
+                <option value="TODAY">${esc(t('adminStats.periodToday'))}</option>
                 <option value="THIS_MONTH">${esc(t('adminStats.periodThisMonth'))}</option>
                 <option value="THIS_QUARTER">${esc(t('adminStats.periodThisQuarter'))}</option>
                 <option value="THIS_YEAR">${esc(t('adminStats.periodThisYear'))}</option>
@@ -95,6 +134,14 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
               <label class="form-label" for="stats-to">${esc(t('adminStats.toDateLabel'))}</label>
               <input type="date" id="stats-to" name="toDate" class="form-control" />
               <div class="form-error hidden" data-error-for="toDate"></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="stats-group">${esc(t('adminStats.groupBy'))}</label>
+              <select id="stats-group" name="granularity" class="form-select">
+                <option value="AUTO">${esc(t('adminStats.auto'))}</option>
+                <option value="DAY">${esc(t('adminStats.day'))}</option>
+                <option value="MONTH">${esc(t('adminStats.month'))}</option>
+              </select>
             </div>
             <div class="form-group ${activeTab ? '' : 'hidden'}" id="stats-category-wrap" style="margin: 0;">
               <label class="form-label" for="stats-category">${esc(t('adminStats.dataCategoryLabel'))}</label>
@@ -133,6 +180,14 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
   const catWrap = $('#stats-category-wrap', mainEl);
   const catSelect = $('#stats-category', mainEl);
   const bodyEl = $('#admin-stats-body', mainEl);
+
+  const groupSelect = $('#stats-group', mainEl);
+  for (const input of [periodSelect, fromInput, toInput, groupSelect]) {
+    const value = query?.get(input.name);
+    if (value && (input.type === 'date' || [...input.options].some((option) => option.value === value))) {
+      input.value = value;
+    }
+  }
 
   const renderPageHeader = () => {
     if (!headerWrap) return;
@@ -221,27 +276,36 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
     } else if (periodSelect?.value) {
       params.set('period', periodSelect.value);
     }
+    const autoDaily = fromDate || toDate || DAILY_PERIODS.includes(periodSelect.value);
+    if (groupSelect.value === 'DAY' || (groupSelect.value === 'AUTO' && autoDaily)) {
+      params.set('granularity', 'DAY');
+    } else if (groupSelect.value === 'MONTH') {
+      params.set('granularity', 'MONTH');
+    }
     return params;
   };
 
-  const renderOverviewMode = (data) => {
-    const detailed = Array.isArray(data.detailedMonthlySeries) ? data.detailedMonthlySeries : [];
-    const months =
-      detailed.length > 0
-        ? detailed.map((d) => d.month)
-        : (data.monthlySeries || []).map((m) => m.month);
+  const renderTrend = (title, labels, series, daily) => {
+    const end = labels.length - chartOffset;
+    const start = daily ? Math.max(0, end - DAYS_PER_CHART) : 0;
+    const visible = series.map((item) => ({ ...item, values: item.values.slice(start, end) }));
+    return `
+      <h3 class="sv-panel-title">${esc(title)}</h3>
+      ${daily && labels.length > DAYS_PER_CHART ? `
+        <div class="flex items-center gap-2 flex-wrap mb-3">
+          <button type="button" class="btn btn-secondary btn-sm no-print" data-stats-action="earlier" ${start === 0 ? 'disabled' : ''}>${esc(t('adminStats.earlier'))}</button>
+          <span class="text-sm">${esc(labels[start])} → ${esc(labels[end - 1])}</span>
+          <button type="button" class="btn btn-secondary btn-sm no-print" data-stats-action="later" ${chartOffset === 0 ? 'disabled' : ''}>${esc(t('adminStats.later'))}</button>
+        </div>` : ''}
+      ${renderMultiBarChart(labels.slice(start, end), visible, { ariaLabel: title })}`;
+  };
 
-    const overviewSeries =
-      detailed.length > 0
-        ? [
-            { label: t('adminStats.seriesJobsPosted'), color: '#059669', values: detailed.map((d) => d.totalJobs) },
-            { label: t('adminStats.seriesAppsSubmitted'), color: '#1d4ed8', values: detailed.map((d) => d.totalApplications) },
-            { label: t('adminStats.seriesAppsInterview'), color: '#7c3aed', values: detailed.map((d) => d.interviewApplications) },
-          ]
-        : [
-            { label: t('adminStats.seriesJobsPosted'), color: '#059669', values: (data.monthlySeries || []).map((m) => m.jobs) },
-            { label: t('adminStats.seriesAppsSubmitted'), color: '#1d4ed8', values: (data.monthlySeries || []).map((m) => m.applications) },
-          ];
+  const renderOverviewMode = (data, detailed, labels, daily) => {
+    const overviewSeries = [
+      { label: t('adminStats.seriesJobsPosted'), color: '#059669', values: detailed.map((d) => d.totalJobs) },
+      { label: t('adminStats.seriesAppsSubmitted'), color: '#1d4ed8', values: detailed.map((d) => d.totalApplications) },
+      { label: t('adminStats.seriesAppsInterview'), color: '#7c3aed', values: detailed.map((d) => d.interviewApplications) },
+    ];
 
     const activeJobPct = Math.min(100, Math.max(0, Number(data.activeJobRatePercent) || 0));
     const interviewPct = Math.min(100, Math.max(0, Number(data.interviewRatePercent) || 0));
@@ -333,8 +397,7 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
 
         <div class="sv-res">
           <div class="sv-panel">
-            <h3 class="sv-panel-title">${esc(t('adminStats.monthlyActivityTitle'))}</h3>
-            ${renderMultiBarChart(months, overviewSeries, { ariaLabel: t('adminStats.monthlyActivityTitle') })}
+            ${renderTrend(t(daily ? 'adminStats.dailyActivityTitle' : 'adminStats.monthlyActivityTitle'), labels, overviewSeries, daily)}
           </div>
 
           <div class="sv-panel">
@@ -378,14 +441,7 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
     `;
   };
 
-  const renderDetailMode = (data) => {
-    const detailed = Array.isArray(data.detailedMonthlySeries) ? data.detailedMonthlySeries : [];
-    const months =
-      detailed.length > 0
-        ? detailed.map((d) => d.month)
-        : (data.monthlySeries || []).map((m) => m.month);
-    const mode = activeCategory === 'all' ? activeTab : activeCategory;
-
+  const renderDetailMode = (data, detailed, labels, daily, mode) => {
     let barTitle = '';
     let barSeries = [];
     let pieTitle = '';
@@ -393,7 +449,7 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
     let pieCenter = '';
 
     if (mode === 'jobs') {
-      barTitle = t('adminStats.tabJobsBarTitle');
+      barTitle = t(daily ? 'adminStats.dailyJobs' : 'adminStats.tabJobsBarTitle');
       barSeries = [
         { label: t('adminStats.seriesJobsPosted'), color: '#1d4ed8', values: detailed.map((d) => d.totalJobs) },
         { label: t('adminStats.seriesJobsApproved'), color: '#059669', values: detailed.map((d) => d.approvedJobs) },
@@ -402,7 +458,7 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
       pieSlices = data.jobStatusBreakdown || [];
       pieCenter = t('adminStats.jobBreakdownCenter');
     } else if (mode === 'applications') {
-      barTitle = t('adminStats.tabAppsBarTitle');
+      barTitle = t(daily ? 'adminStats.dailyApplications' : 'adminStats.tabAppsBarTitle');
       barSeries = [
         { label: t('adminStats.seriesAppsSubmitted'), color: '#1d4ed8', values: detailed.map((d) => d.totalApplications) },
         { label: t('adminStats.seriesAppsAccepted'), color: '#059669', values: detailed.map((d) => d.acceptedApplications) },
@@ -412,7 +468,7 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
       pieSlices = data.applicationStatusBreakdown || [];
       pieCenter = t('adminStats.appBreakdownCenter');
     } else if (mode === 'conversion') {
-      barTitle = t('adminStats.tabConvBarTitle');
+      barTitle = t(daily ? 'adminStats.dailyConversion' : 'adminStats.tabConvBarTitle');
       barSeries = [
         { label: t('adminStats.seriesAppsSubmitted'), color: '#64748b', values: detailed.map((d) => d.totalApplications) },
         { label: t('adminStats.seriesAppsAccepted'), color: '#059669', values: detailed.map((d) => d.acceptedApplications) },
@@ -422,7 +478,7 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
       pieSlices = data.applicationStatusBreakdown || [];
       pieCenter = `${data.acceptRatePercent}%`;
     } else {
-      barTitle = t('adminStats.tabUsersBarTitle');
+      barTitle = t(daily ? 'adminStats.dailyUsers' : 'adminStats.tabUsersBarTitle');
       barSeries = [
         { label: t('adminStats.seriesSeekers'), color: '#1d4ed8', values: detailed.map((d) => d.seekers) },
         { label: t('adminStats.seriesEmployers'), color: '#0f766e', values: detailed.map((d) => d.employers) },
@@ -435,8 +491,7 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
     return `
       <div class="sv-res">
         <div class="sv-panel">
-          <h3 class="sv-panel-title">${esc(barTitle)} (${esc(data.fromDate)} → ${esc(data.toDate)})</h3>
-          ${renderMultiBarChart(months, barSeries, { ariaLabel: barTitle })}
+          ${renderTrend(`${barTitle} (${data.fromDate} → ${data.toDate})`, labels, barSeries, daily)}
         </div>
 
         <div class="sv-panel">
@@ -450,23 +505,18 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
   const renderStats = (data) => {
     if (!bodyEl || !data) return;
     lastStats = data;
-    bodyEl.innerHTML = activeTab ? renderDetailMode(data) : renderOverviewMode(data);
+    const daily = Boolean(data.detailedDailySeries?.length);
+    const detailed = daily ? data.detailedDailySeries : data.detailedMonthlySeries;
+    const labels = detailed.map((point) => daily ? displayDate(point.date) : point.month);
+    const mode = activeCategory === 'all' ? activeTab : activeCategory;
+    const render = activeTab ? renderDetailMode : renderOverviewMode;
+    bodyEl.innerHTML = render(data, detailed, labels, daily, mode) + (daily ? renderDailyTable(detailed, mode) : '');
   };
 
   const openTab = (tabKey) => {
-    activeTab = TAB_KEYS.includes(tabKey) ? tabKey : '';
-    activeCategory = activeTab || 'all';
-    renderPageHeader();
-    syncFilterVisibility();
-    const targetUrl = activeTab ? `/admin/stats?tab=${encodeURIComponent(activeTab)}` : '/admin/stats';
-    if (window.location.hash !== `#${targetUrl}`) {
-      navigate(targetUrl);
-    }
-    if (lastStats) {
-      renderStats(lastStats);
-    } else {
-      loadStats();
-    }
+    const params = new URLSearchParams(appliedParams);
+    if (TAB_KEYS.includes(tabKey)) params.set('tab', tabKey);
+    navigate(`/admin/stats?${params}`);
   };
 
   const loadStats = async () => {
@@ -481,12 +531,26 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
       return;
     }
 
+    const id = ++requestId;
+    lastStats = null;
     if (bodyEl) bodyEl.innerHTML = renderSkeleton(6);
     try {
-      const q = buildQueryParams().toString();
+      const params = buildQueryParams();
+      const automatic = groupSelect.value === 'AUTO';
+      const q = params.toString();
       const res = await apiClient.get(`/admin/stats${q ? `?${q}` : ''}`);
+      if (id !== requestId) return;
+      appliedParams = new URLSearchParams(params);
+      if (automatic) appliedParams.delete('granularity');
+      const routeParams = new URLSearchParams(appliedParams);
+      if (activeTab) routeParams.set('tab', activeTab);
+      if (window.location.hash.split('?')[0] === '#/admin/stats') {
+        window.history.replaceState(window.history.state, '', `#/admin/stats?${routeParams}`);
+      }
+      chartOffset = 0;
       renderStats(res?.data);
     } catch (err) {
+      if (id !== requestId) return;
       if (err instanceof ApiError && err.errors && Object.keys(err.errors).length > 0) {
         showFieldErrors(form, err.errors);
       }
@@ -563,15 +627,20 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
   syncFilterVisibility();
 
   form?.addEventListener('submit', onSubmit);
+  groupSelect.addEventListener('change', loadStats);
   periodSelect?.addEventListener('change', onPeriodChange);
   catSelect?.addEventListener('change', onCategoryChange);
   mainEl.addEventListener('keydown', onCardKeyDown);
 
   const unbindActions = delegate(mainEl, 'click', '[data-stats-action]', (_, btn) => {
     const action = btn.getAttribute('data-stats-action');
-    if (action === 'retry') {
+    if (action === 'earlier' || action === 'later') {
+      chartOffset += action === 'earlier' ? DAYS_PER_CHART : -DAYS_PER_CHART;
+      renderStats(lastStats);
+    } else if (action === 'retry') {
       loadStats();
     } else if (action === 'reset') {
+      groupSelect.value = 'AUTO';
       if (periodSelect) periodSelect.value = '12M';
       if (fromInput) fromInput.value = '';
       if (toInput) toInput.value = '';
@@ -598,7 +667,9 @@ export function renderAdminStatsPage({ appRoot, query, navigate }) {
   loadStats();
 
   return () => {
+    requestId++;
     form?.removeEventListener('submit', onSubmit);
+    groupSelect.removeEventListener('change', loadStats);
     periodSelect?.removeEventListener('change', onPeriodChange);
     catSelect?.removeEventListener('change', onCategoryChange);
     mainEl.removeEventListener('keydown', onCardKeyDown);

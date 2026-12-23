@@ -32,6 +32,7 @@ com\jobweb\modules\user\entity\VerificationStatus.class
 com\jobweb\modules\admin\service\AdminStatsService.class
 com\jobweb\modules\admin\dto\ModerateJobRequest.class
 com\jobweb\modules\chatbot\config\GeminiProperties$RateLimit.class
+com\jobweb\modules\admin\dto\AdminStatsResponse$DetailedDailyPoint.class
 com\jobweb\modules\cv\dto\CvContent$ExperienceItem.class
 com\jobweb\modules\admin\dto\AdminStatsResponse$StatusSlice.class
 com\jobweb\modules\application\controller\SeekerApplicationController.class
@@ -83,6 +84,7 @@ com\jobweb\modules\auth\controller\AuthController.class
 com\jobweb\modules\notification\entity\Notification.class
 com\jobweb\config\StorageConfig.class
 com\jobweb\modules\chatbot\service\LocalFallbackSearchService.class
+com\jobweb\modules\admin\service\AdminStatsService$Counts.class
 com\jobweb\modules\notification\dto\NotificationResponse.class
 com\jobweb\modules\admin\dto\AdminUpdateUserRequest.class
 com\jobweb\modules\application\service\ApplicationService.class
@@ -94,6 +96,7 @@ com\jobweb\modules\job\dto\CategoryOptionsResponse$CategoryOption.class
 com\jobweb\modules\notification\controller\NotificationController.class
 com\jobweb\modules\cv\dto\TalentCvResponse.class
 com\jobweb\modules\user\entity\Role.class
+com\jobweb\modules\admin\dto\AdminStatsQuery.class
 com\jobweb\modules\job\controller\SeekerSavedJobController.class
 com\jobweb\modules\admin\dto\TrashItemResponse.class
 com\jobweb\modules\application\entity\ApplicationHistory.class
@@ -146,6 +149,7 @@ com\jobweb\modules\chatbot\client\HttpGeminiApiClient$1.class
 com\jobweb\modules\job\dto\CategoryOptionsResponse.class
 com\jobweb\modules\application\dto\ApplicationHistoryItemResponse.class
 com\jobweb\modules\chatbot\service\ChatbotService.class
+com\jobweb\modules\admin\dto\AdminStatsQuery$Granularity.class
 com\jobweb\modules\admin\service\AdminAuditLogService.class
 com\jobweb\modules\job\entity\SavedJobId.class
 com\jobweb\modules\user\entity\Category.class

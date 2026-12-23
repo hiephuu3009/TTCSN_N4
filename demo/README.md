@@ -3,8 +3,8 @@
 ## 📊 Tiến độ Bàn giao Dự án (Auto-updated by Agent)
 
 - **Tiến độ tổng thể:** `22/22 Phase — 100% (12/12 Baseline + 6/6 Upgrade V2 + 4/4 AI Chatbot)`
-- **Phase hiện tại:** `Phase 21 — SSE Streaming, Smart Model Routing, Prompt-Injection Hardening & Nghiệm thu UAT (Hoàn thành)`
-- **Cập nhật lần cuối:** `2026-12-04 23:20`
+- **Phase hiện tại:** `Phase 17 — Bổ sung thống kê hệ thống theo ngày (đã kiểm thử và đóng gói)`
+- **Cập nhật lần cuối:** `2026-12-23 16:09`
 
 | Phase | Phạm vi bàn giao (Vertical Slice) | Trạng thái | Build / Test Gate | Ngày xong |
 | :--- | :--- | :---: | :---: | :---: |
@@ -30,6 +30,7 @@
 | **Phase 19** | Giao diện Floating Chatbot Widget Song ngữ (`VI/EN`) & Tương tác Việc làm | ✅ | `mvn test` (51/51) · `npm run build` (50 modules) PASS | 2026-12-04 |
 | **Phase 20** | Lưu Lịch sử Hội thoại (Flyway `V4`) & Cá nhân hóa cho Ứng viên (`SEEKER`) | ✅ | `mvn test` (53/53) · `npm run build` (50 modules) PASS | 2026-12-04 |
 | **Phase 21** | SSE Streaming, Smart Model Routing, Hardening & Nghiệm thu UAT | ✅ | `mvn test` (56/56) · `npm run build` (50 modules) PASS | 2026-12-04 |
+| **Phase 17 bổ sung** | Thống kê Admin theo ngày, bảng chi tiết và CSV | ✅ | `mvn test` (59/59) · `npm run build` (50 modules) PASS | 2026-12-23 |
 
 ### 📝 Nhật ký Bàn giao theo Bước (Handover Log)
 
@@ -200,6 +201,12 @@
     - Frontend Streaming Reader: cập nhật `chatbotWidget.js` (đọc `ReadableStream` SSE hiển thị từng cụm chữ thời gian thực + tự động fallback sang `/chatbot/message` khi cần)
     - Integration Tests & UAT Docs: mở rộng `ChatbotIntegrationTest.java` (+3 test Smart Model Routing, Prompt-Injection Guard, SSE Stream), cập nhật `docs/UAT-Checklist.md` (`UAT-AI-01`..`UAT-AI-08`), `requirements.txt` và `README.md` (`22/22 Phase — 100%`)
   - *Verification:* `mvn test` xanh 100% (56/56 tests pass). `npm run build` xanh 100% (50 modules, 0 lỗi). Quét tĩnh: `0` `localStorage`, `0` inline `onclick`/`onchange`, `0` `TODO/FIXME`.
+
+- **[Phase 17 bổ sung] 2026-12-23** — Thống kê hệ thống theo ngày tại `#/admin/stats`.
+  - Chọn **Nhóm theo → Ngày** để xem biểu đồ từng nhóm 10 ngày và bảng đầy đủ, mới nhất trước. Chế độ tự động dùng ngày cho Hôm nay, 7/30/90 ngày, tháng này, quý này và khoảng tùy chọn. Các kỳ còn lại giữ biểu đồ tháng.
+  - API `/api/v1/admin/stats` và `/export` nhận `granularity=DAY` với tối đa 3660 ngày, gồm cả hai ngày biên và các ngày trống. Trạng thái hiện tại được tính theo ngày tạo bản ghi.
+  - *Files* — `AdminStatsQuery.java`, `AdminStatsResponse.java`, `AdminStatsController.java`, `AdminStatsService.java`, `statsPage.js`, `components.css`, bản dịch VI/EN và `AnalyticsAuditAndTrashIntegrationTest.java`.
+  - *Verification* — `mvn test` đạt 59/59, đối chiếu sáu chỉ số theo tuần, kiểm tra ngày nhuận và CSV. `npm run build` và `npm run build:backend` đạt 50 modules. Đã đóng gói `backend/target/jobweb-daily.jar`. Dịch vụ cổng 8080 vẫn chạy bản trước, chưa kiểm tra giao diện trực tiếp.
 
 ---
 
