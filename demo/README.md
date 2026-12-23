@@ -3,8 +3,8 @@
 ## 📊 Tiến độ Bàn giao Dự án (Auto-updated by Agent)
 
 - **Tiến độ tổng thể:** `22/22 Phase — 100% (12/12 Baseline + 6/6 Upgrade V2 + 4/4 AI Chatbot)`
-- **Phase hiện tại:** `Phase 17 — Bổ sung thống kê hệ thống theo ngày (đã kiểm thử và đóng gói)`
-- **Cập nhật lần cuối:** `2026-12-23 16:09`
+- **Phase hiện tại:** `Dữ liệu thực hành chung cho Nhóm 4 — Flyway V9`
+- **Cập nhật lần cuối:** `2026-12-23 22:25`
 
 | Phase | Phạm vi bàn giao (Vertical Slice) | Trạng thái | Build / Test Gate | Ngày xong |
 | :--- | :--- | :---: | :---: | :---: |
@@ -31,6 +31,9 @@
 | **Phase 20** | Lưu Lịch sử Hội thoại (Flyway `V4`) & Cá nhân hóa cho Ứng viên (`SEEKER`) | ✅ | `mvn test` (53/53) · `npm run build` (50 modules) PASS | 2026-12-04 |
 | **Phase 21** | SSE Streaming, Smart Model Routing, Hardening & Nghiệm thu UAT | ✅ | `mvn test` (56/56) · `npm run build` (50 modules) PASS | 2026-12-04 |
 | **Phase 17 bổ sung** | Thống kê Admin theo ngày, bảng chi tiết và CSV | ✅ | `mvn test` (59/59) · `npm run build` (50 modules) PASS | 2026-12-23 |
+| **Bảo trì V7** | Đổi tên 13 bảng, cập nhật JPA và SQL | ✅ | `mvn test` 59/59, `npm run build` PASS, MySQL 8.0.46 PASS | 2026-12-23 |
+| **Bảo trì V8** | Đổi tên 131 cột của 13 bảng, cập nhật JPA và SQL | ✅ | `mvn test` 59/59, `npm run build` PASS, MySQL 8.0.46 PASS | 2026-12-23 |
+| **Dữ liệu mẫu V9** | Tuần thực hành tuyển dụng cho Nhóm 4 | ✅ | `mvn test` 59/59, `npm run build` PASS, MySQL mới và nâng cấp từ V8 PASS | 2026-12-23 |
 
 ### 📝 Nhật ký Bàn giao theo Bước (Handover Log)
 
@@ -208,6 +211,35 @@
   - *Files* — `AdminStatsQuery.java`, `AdminStatsResponse.java`, `AdminStatsController.java`, `AdminStatsService.java`, `statsPage.js`, `components.css`, bản dịch VI/EN và `AnalyticsAuditAndTrashIntegrationTest.java`.
   - *Verification* — `mvn test` đạt 59/59, đối chiếu sáu chỉ số theo tuần, kiểm tra ngày nhuận và CSV. `npm run build` và `npm run build:backend` đạt 50 modules. Đã đóng gói `backend/target/jobweb-daily.jar`. Dịch vụ cổng 8080 vẫn chạy bản trước, chưa kiểm tra giao diện trực tiếp.
 
+- **[Bảo trì CSDL] 2026-12-23** — Flyway V7 đổi tên 13 bảng bằng một lệnh RENAME TABLE. Giữ nguyên cột, dữ liệu, quan hệ, bảng flyway_schema_history và đường dẫn API.
+  - *Files* — `V7__rename_tables_vietnamese.sql`, 13 entity, `application.yml`, `JobSearchRepository.java`, `PromptInjectionGuard.java`, `docs/Bao-ve/JobWeb.sql` và `JobWeb.html`.
+  - *Verification* — 59/59 bài kiểm thử, frontend 50 modules, đóng gói JAR thành công. Trên MySQL, checksum 13 bảng khớp trước và sau, 17 khóa ngoại, 14 truy vấn chạy thành công. Đã kiểm tra đăng nhập ba vai trò và 10 API đọc trên cổng 8080.
+  - *Vận hành* — Dùng JAR được đóng gói từ mã nguồn V7. MySQL trong Docker phân biệt chữ hoa và chữ thường. Khi nâng cấp, dừng bản cũ trước khi khởi động bản mới. Flyway tự áp dụng V7, không chạy lại thủ công.
+
+| Tên cũ | Tên từ V7 |
+|---|---|
+| `users` | `NGUOIDUNG` |
+| `seeker_profiles` | `UNGVIEN` |
+| `employer_profiles` | `NHATUYENDUNG` |
+| `jobs` | `TINTUYENDUNG` |
+| `applications` | `UNGTUYEN` |
+| `cvs` | `CV` |
+| `saved_jobs` | `VIECLAMDALUU` |
+| `notifications` | `THONGBAO` |
+| `application_histories` | `LICHSUUNGTUYEN` |
+| `categories` | `DANHMUC` |
+| `audit_logs` | `NHATKYQUANTRI` |
+| `chat_sessions` | `PHIENHOITHOAI` |
+| `chat_messages` | `TINNHAN` |
+
+- **[Bảo trì CSDL V8] 2026-12-23** — Đổi tên cột theo báo cáo, giữ nguyên kiểu dữ liệu, quan hệ, tên trường API và giá trị trạng thái. Xem [bảng đối chiếu tên cột](docs/Bao-ve/Ten-cot-V8.md).
+  - *Files* — `V8__rename_columns_vietnamese.sql`, các entity, `SavedJobId.java`, `JobSearchCriteria.java`, `JobSearchRepository.java`, `PromptInjectionGuard.java`, `docs/Bao-ve/JobWeb.sql` và `JobWeb.html`.
+  - *Verification* — 59/59 bài tự động, frontend 50 modules. Đã kiểm tra checksum của 13 bảng, 17 khóa ngoại, chỉ mục và 12 ràng buộc CHECK. 14 truy vấn SQL thành công, 13 lượt gọi API đọc trả 200 và đăng nhập được cả ba vai trò.
+  - *Vận hành* — Sao lưu CSDL và dừng bản cũ trước khi nâng cấp. Dùng JAR được đóng gói từ mã nguồn V8. Để Flyway chạy tự động. Không chạy lại các lệnh ALTER thủ công trên CSDL đã ở V8.
+
+- **[Dữ liệu mẫu V9] 2026-12-23** — Thêm bộ dữ liệu giả lập có tiền tố `[N4-V9]` trong `V9__seed_demo_data.sql`. Kiểm tra bằng [Kiem-tra-V9.sql](docs/Bao-ve/Kiem-tra-V9.sql).
+  - *Verification* — 59/59 bài kiểm thử và frontend 50 modules. MySQL mới chạy 9 migration, bản sao V8 chạy 1 migration. Hai lần chạy lại đều không có migration bổ sung.
+
 ---
 
 ## ⚙️ Yêu cầu Môi trường
@@ -221,6 +253,23 @@
 
 ## 🚀 Hướng dẫn chạy Dự án (3 lệnh)
 
+### Đồng bộ dữ liệu mẫu sau khi lấy mã nguồn
+
+Dừng backend cũ trước khi cập nhật. Từ thư mục gốc kho mã, chạy các lệnh sau trên máy có nhánh main đồng bộ với GitHub. Sao lưu CSDL riêng trước khi nâng cấp. Không xóa volume MySQL.
+
+```powershell
+git pull --ff-only origin main
+cd demo
+docker compose up -d
+cd backend
+mvn -DskipTests package
+java -jar target/jobweb-backend-0.1.0-SNAPSHOT.jar
+```
+
+Phải đóng gói lại JAR để có migration mới. Git chỉ chuyển mã nguồn. Khi backend khởi động, Flyway chạy các phiên bản còn thiếu. V9 bổ sung dữ liệu một lần cho tài khoản mẫu `ntdemo` và `uvdemo` của V2. Nếu đã đổi tên, email hoặc xóa tài khoản mẫu, hay có CV trùng tên mẫu, V9 sẽ không ghi đè. Tin trùng tên của ntdemo cũng được bỏ qua.
+
+Đăng nhập admin, chọn **Thống kê → Ngày**, từ **16/11/2026 đến 22/11/2026**. Bộ mẫu có 6 tin, 1 CV, 5 đơn theo ngày (1, 2, 0, 0, 0, 0, 2), 8 dòng lịch sử và 1 tin đã lưu. Có 1 đơn phỏng vấn, 1 đã tuyển, 1 đã rút và 2 đã nộp. Tin thực tập sinh SQL dành cho thao tác nộp mới. Số liệu toàn hệ thống có thể khác nếu máy có thêm dữ liệu. Đối chiếu riêng bộ mẫu bằng [SQL kiểm tra V9](docs/Bao-ve/Kiem-tra-V9.sql).
+
 ### 1. Khởi chạy MySQL 8.0 & Adminer
 ```bash
 docker compose up -d
@@ -228,7 +277,7 @@ docker compose up -d
 - **MySQL 8.0:** `localhost:3306` (`db: jobweb`, `user: jobweb_user`, `pass: jobweb_password`)
 - **Adminer:** [http://localhost:8081](http://localhost:8081)
 
-### 2. Khởi chạy Backend (Spring Boot 3 + Flyway V1–V3 + Gemini AI Chatbot)
+### 2. Khởi chạy Backend (Spring Boot 3 + Flyway V1–V9 + Gemini AI Chatbot)
 ```powershell
 # (Tùy chọn) Nhập GEMINI_API_KEY lấy tại https://aistudio.google.com/apikey để bật Gemini AI
 $env:GEMINI_API_KEY="AIzaSy_KEY_CUA_BAN"

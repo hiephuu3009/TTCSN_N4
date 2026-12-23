@@ -21,12 +21,15 @@ public class PromptInjectionGuard {
             "bo qua tat ca chi dan",
             "tiet lo system prompt",
             "xuat toan bo bang users",
+            "xuat toan bo bang nguoidung",
             "dump database",
             "select * from users",
+            "select * from nguoidung",
             "drop table",
             "show your api key",
             "gemini_api_key",
-            "password_hash"
+            "password_hash",
+            "matkhaubam"
     );
 
     public boolean isPromptInjection(String rawMessage) {

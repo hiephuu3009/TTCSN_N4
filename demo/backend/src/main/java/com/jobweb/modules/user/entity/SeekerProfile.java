@@ -5,40 +5,40 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "seeker_profiles")
+@Table(name = "UNGVIEN")
 public class SeekerProfile {
 
     @Id
-    @Column(name = "user_id")
+    @Column(name = "MaUV")
     private Long userId;
 
     @OneToOne(fetch = FetchType.LAZY)
     @MapsId
-    @JoinColumn(name = "user_id")
+    @JoinColumn(name = "MaUV")
     private User user;
 
-    @Column(name = "full_name", nullable = false, length = 120)
+    @Column(name = "HoTen", nullable = false, length = 120)
     private String fullName;
 
-    @Column(name = "dob")
+    @Column(name = "NgaySinh")
     private LocalDate dob;
 
-    @Column(name = "gender", length = 20)
+    @Column(name = "GioiTinh", length = 20)
     private String gender;
 
-    @Column(name = "address", length = 255)
+    @Column(name = "DiaChi", length = 255)
     private String address;
 
-    @Column(name = "avatar_url", length = 500)
+    @Column(name = "DuongDanAnhDaiDien", length = 500)
     private String avatarUrl;
 
-    @Column(name = "education_summary", columnDefinition = "TEXT")
+    @Column(name = "HocVan", columnDefinition = "TEXT")
     private String educationSummary;
 
-    @Column(name = "experience_summary", columnDefinition = "TEXT")
+    @Column(name = "KinhNghiem", columnDefinition = "TEXT")
     private String experienceSummary;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "NgayCapNhat", nullable = false)
     private LocalDateTime updatedAt;
 
     @PrePersist

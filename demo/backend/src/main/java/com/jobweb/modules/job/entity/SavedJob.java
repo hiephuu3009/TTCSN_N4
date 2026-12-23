@@ -5,13 +5,13 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "saved_jobs")
+@Table(name = "VIECLAMDALUU")
 public class SavedJob {
 
     @EmbeddedId
     private SavedJobId id;
 
-    @Column(name = "saved_at", nullable = false, updatable = false)
+    @Column(name = "NgayLuu", nullable = false, updatable = false)
     private LocalDateTime savedAt;
 
     public SavedJob() {

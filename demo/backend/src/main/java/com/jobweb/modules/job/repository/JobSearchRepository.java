@@ -63,15 +63,15 @@ public class JobSearchRepository {
     public Page<Job> search(JobSearchCriteria c) {
         Map<String, Object> params = new LinkedHashMap<>();
         StringBuilder where = new StringBuilder("""
-                 FROM jobs j
-                 JOIN users u ON u.id = j.employer_id
-                 LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id
-                 LEFT JOIN categories c_ind ON c_ind.id = j.industry_id
-                 WHERE j.status = 'APPROVED'
-                   AND j.deleted_at IS NULL
-                   AND j.deadline >= :today
-                   AND u.status = 'ACTIVE'
-                   AND u.deleted_at IS NULL
+                 FROM TINTUYENDUNG j
+                 JOIN NGUOIDUNG u ON u.MaNguoiDung = j.MaNhaTuyenDung
+                 LEFT JOIN NHATUYENDUNG ep ON ep.MaNhaTuyenDung = j.MaNhaTuyenDung
+                 LEFT JOIN DANHMUC c_ind ON c_ind.MaDanhMuc = j.MaNganhNghe
+                 WHERE j.TrangThai = 'APPROVED'
+                   AND j.NgayXoa IS NULL
+                   AND j.HanNopHoSo >= :today
+                   AND u.TrangThai = 'ACTIVE'
+                   AND u.NgayXoa IS NULL
                 """);
         params.put("today", c.today());
 
@@ -79,40 +79,40 @@ public class JobSearchRepository {
             appendKeyword(where, params, c.keyword());
         }
         if (StringUtils.hasText(c.location())) {
-            where.append(" AND LOWER(j.location) LIKE :location ESCAPE '!'");
+            where.append(" AND LOWER(j.DiaDiem) LIKE :location ESCAPE '!'");
             params.put("location", "%" + escapeLike(c.location().trim().toLowerCase(Locale.ROOT)) + "%");
         }
         if (c.industryId() != null) {
-            where.append(" AND j.industry_id = :industryId");
+            where.append(" AND j.MaNganhNghe = :industryId");
             params.put("industryId", c.industryId());
         }
         if (StringUtils.hasText(c.industry())) {
-            where.append(" AND LOWER(c_ind.name) LIKE :industryLike ESCAPE '!'");
+            where.append(" AND LOWER(c_ind.TenDanhMuc) LIKE :industryLike ESCAPE '!'");
             params.put("industryLike", "%" + escapeLike(c.industry().trim().toLowerCase(Locale.ROOT)) + "%");
         }
         if (StringUtils.hasText(c.workType())) {
-            where.append(" AND LOWER(j.work_type) LIKE :workType ESCAPE '!'");
+            where.append(" AND LOWER(j.LoaiHinh) LIKE :workType ESCAPE '!'");
             params.put("workType", "%" + escapeLike(c.workType().trim().toLowerCase(Locale.ROOT)) + "%");
         }
         if (StringUtils.hasText(c.experienceReq())) {
-            where.append(" AND LOWER(j.experience_req) LIKE :experienceReq ESCAPE '!'");
+            where.append(" AND LOWER(j.KinhNghiem) LIKE :experienceReq ESCAPE '!'");
             params.put("experienceReq", "%" + escapeLike(c.experienceReq().trim().toLowerCase(Locale.ROOT)) + "%");
         }
         if (StringUtils.hasText(c.level())) {
-            where.append(" AND j.level = :level");
+            where.append(" AND j.CapBac = :level");
             params.put("level", c.level());
         }
         // Khoảng lương giao nhau: [salary_min, salary_max] ∩ [from, to] ≠ ∅
         // Riêng "under-10" (salaryFrom == null) dùng < để không lấy nhầm mức khởi điểm đúng 10 triệu.
         if (c.salaryFrom() != null) {
-            where.append(" AND j.salary_max >= :salaryFrom");
+            where.append(" AND j.LuongToiDa >= :salaryFrom");
             params.put("salaryFrom", c.salaryFrom());
         }
         if (c.salaryTo() != null) {
             if (c.salaryFrom() == null) {
-                where.append(" AND j.salary_min < :salaryTo");
+                where.append(" AND j.LuongToiThieu < :salaryTo");
             } else {
-                where.append(" AND j.salary_min <= :salaryTo");
+                where.append(" AND j.LuongToiThieu <= :salaryTo");
             }
             params.put("salaryTo", c.salaryTo());
         }
@@ -126,7 +126,7 @@ public class JobSearchRepository {
             return new PageImpl<>(List.of(), pageable, total);
         }
 
-        String orderBy = "CASE WHEN j.hired_count >= j.quantity THEN 1 ELSE 0 END ASC, " + c.sort().orderBy();
+        String orderBy = "CASE WHEN j.SoLuongDaTuyen >= j.SoLuongTuyen THEN 1 ELSE 0 END ASC, " + c.sort().orderBy();
         Query dataQuery = entityManager.createNativeQuery("SELECT j.*" + where + " ORDER BY " + orderBy, Job.class);
         params.forEach(dataQuery::setParameter);
         dataQuery.setFirstResult(c.page() * c.size());
@@ -143,17 +143,17 @@ public class JobSearchRepository {
             String booleanQuery = buildBooleanQuery(keyword);
             where.append(" AND (");
             if (booleanQuery != null) {
-                where.append("MATCH(j.title, j.description, j.requirements) AGAINST (:ftQuery IN BOOLEAN MODE) OR ");
+                where.append("MATCH(j.TieuDe, j.NoiDung, j.YeuCau) AGAINST (:ftQuery IN BOOLEAN MODE) OR ");
                 params.put("ftQuery", booleanQuery);
             }
-            where.append("j.title LIKE :kwLike ESCAPE '!' OR ep.company_name LIKE :kwLike ESCAPE '!')");
+            where.append("j.TieuDe LIKE :kwLike ESCAPE '!' OR ep.TenCongTy LIKE :kwLike ESCAPE '!')");
             params.put("kwLike", likeValue);
         } else {
             where.append("""
-                     AND (LOWER(j.title) LIKE :kwLike ESCAPE '!'
-                          OR LOWER(j.description) LIKE :kwLike ESCAPE '!'
-                          OR LOWER(j.requirements) LIKE :kwLike ESCAPE '!'
-                          OR LOWER(ep.company_name) LIKE :kwLike ESCAPE '!')
+                     AND (LOWER(j.TieuDe) LIKE :kwLike ESCAPE '!'
+                          OR LOWER(j.NoiDung) LIKE :kwLike ESCAPE '!'
+                          OR LOWER(j.YeuCau) LIKE :kwLike ESCAPE '!'
+                          OR LOWER(ep.TenCongTy) LIKE :kwLike ESCAPE '!')
                     """);
             params.put("kwLike", likeValue.toLowerCase(Locale.ROOT));
         }

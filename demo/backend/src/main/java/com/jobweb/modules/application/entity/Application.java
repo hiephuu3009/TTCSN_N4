@@ -8,46 +8,47 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 @Entity
-@Table(name = "applications")
+@Table(name = "UNGTUYEN")
 public class Application {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "MaUngTuyen")
     private Long id;
 
-    @Column(name = "job_id", nullable = false)
+    @Column(name = "MaTin", nullable = false)
     private Long jobId;
 
-    @Column(name = "seeker_id", nullable = false)
+    @Column(name = "MaUV", nullable = false)
     private Long seekerId;
 
-    @Column(name = "cv_id")
+    @Column(name = "MaCV")
     private Long cvId;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "cv_snapshot_json", nullable = false, columnDefinition = "JSON")
+    @Column(name = "BanChupCVJSON", nullable = false, columnDefinition = "JSON")
     private Map<String, Object> cvSnapshotJson;
 
-    @Column(name = "cover_letter", columnDefinition = "TEXT")
+    @Column(name = "ThuGioiThieu", columnDefinition = "TEXT")
     private String coverLetter;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Column(name = "TrangThai", nullable = false, length = 20)
     private ApplicationStatus status = ApplicationStatus.SUBMITTED;
 
-    @Column(name = "employer_feedback", columnDefinition = "TEXT")
+    @Column(name = "PhanHoiNhaTuyenDung", columnDefinition = "TEXT")
     private String employerFeedback;
 
-    @Column(name = "interview_time")
+    @Column(name = "ThoiGianPhongVan")
     private LocalDateTime interviewTime;
 
-    @Column(name = "interview_location", length = 255)
+    @Column(name = "DiaDiemPhongVan", length = 255)
     private String interviewLocation;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "NgayUngTuyen", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "NgayCapNhat", nullable = false)
     private LocalDateTime updatedAt;
 
     @PrePersist

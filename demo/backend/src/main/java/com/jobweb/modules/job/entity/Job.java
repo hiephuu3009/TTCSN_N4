@@ -7,75 +7,76 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "jobs")
+@Table(name = "TINTUYENDUNG")
 public class Job {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "MaTin")
     private Long id;
 
-    @Column(name = "employer_id", nullable = false)
+    @Column(name = "MaNhaTuyenDung", nullable = false)
     private Long employerId;
 
-    @Column(name = "industry_id")
+    @Column(name = "MaNganhNghe")
     private Long industryId;
 
-    @Column(name = "title", nullable = false, length = 200)
+    @Column(name = "TieuDe", nullable = false, length = 200)
     private String title;
 
-    @Column(name = "location", nullable = false, length = 120)
+    @Column(name = "DiaDiem", nullable = false, length = 120)
     private String location;
 
-    @Column(name = "work_type", nullable = false, length = 60)
+    @Column(name = "LoaiHinh", nullable = false, length = 60)
     private String workType;
 
-    @Column(name = "level", nullable = false, length = 60)
+    @Column(name = "CapBac", nullable = false, length = 60)
     private String level;
 
-    @Column(name = "experience_req", length = 60)
+    @Column(name = "KinhNghiem", length = 60)
     private String experienceReq;
 
-    @Column(name = "quantity", nullable = false)
+    @Column(name = "SoLuongTuyen", nullable = false)
     private int quantity = 1;
 
-    @Column(name = "hired_count", nullable = false)
+    @Column(name = "SoLuongDaTuyen", nullable = false)
     private int hiredCount = 0;
 
-    @Column(name = "salary_min", nullable = false, precision = 15, scale = 2)
+    @Column(name = "LuongToiThieu", nullable = false, precision = 15, scale = 2)
     private BigDecimal salaryMin;
 
-    @Column(name = "salary_max", nullable = false, precision = 15, scale = 2)
+    @Column(name = "LuongToiDa", nullable = false, precision = 15, scale = 2)
     private BigDecimal salaryMax;
 
-    @Column(name = "description", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "NoiDung", nullable = false, columnDefinition = "TEXT")
     private String description;
 
-    @Column(name = "requirements", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "YeuCau", nullable = false, columnDefinition = "TEXT")
     private String requirements;
 
-    @Column(name = "benefits", columnDefinition = "TEXT")
+    @Column(name = "QuyenLoi", columnDefinition = "TEXT")
     private String benefits;
 
-    @Column(name = "deadline", nullable = false)
+    @Column(name = "HanNopHoSo", nullable = false)
     private LocalDate deadline;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Column(name = "TrangThai", nullable = false, length = 20)
     private JobStatus status = JobStatus.DRAFT;
 
-    @Column(name = "moderation_reason", length = 500)
+    @Column(name = "LyDoKiemDuyet", length = 500)
     private String moderationReason;
 
-    @Column(name = "view_count", nullable = false)
+    @Column(name = "LuotXem", nullable = false)
     private long viewCount = 0L;
 
-    @Column(name = "deleted_at")
+    @Column(name = "NgayXoa")
     private LocalDateTime deletedAt;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "NgayDang", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "NgayCapNhat", nullable = false)
     private LocalDateTime updatedAt;
 
     @PrePersist

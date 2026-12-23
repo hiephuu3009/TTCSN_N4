@@ -9,10 +9,10 @@ import java.util.Objects;
 @Embeddable
 public class SavedJobId implements Serializable {
 
-    @Column(name = "seeker_id", nullable = false)
+    @Column(name = "MaUV", nullable = false)
     private Long seekerId;
 
-    @Column(name = "job_id", nullable = false)
+    @Column(name = "MaTin", nullable = false)
     private Long jobId;
 
     public SavedJobId() {

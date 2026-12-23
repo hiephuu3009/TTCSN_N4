@@ -10,29 +10,29 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "chat_sessions")
+@Table(name = "PHIENHOITHOAI")
 public class ChatSession {
 
     @Id
-    @Column(name = "id", length = 36, nullable = false)
+    @Column(name = "MaPhien", length = 36, nullable = false)
     private String id;
 
-    @Column(name = "user_id")
+    @Column(name = "MaNguoiDung")
     private Long userId;
 
-    @Column(name = "title", nullable = false, length = 180)
+    @Column(name = "TieuDe", nullable = false, length = 180)
     private String title;
 
-    @Column(name = "locale", nullable = false, length = 10)
+    @Column(name = "NgonNgu", nullable = false, length = 10)
     private String locale = "vi";
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "NgayTao", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "NgayCapNhat", nullable = false)
     private LocalDateTime updatedAt;
 
-    @Column(name = "deleted_at")
+    @Column(name = "NgayXoa")
     private LocalDateTime deletedAt;
 
     @PrePersist

@@ -5,52 +5,53 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "users")
+@Table(name = "NGUOIDUNG")
 public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "MaNguoiDung")
     private Long id;
 
-    @Column(name = "username", nullable = false, unique = true, length = 50)
+    @Column(name = "TenDangNhap", nullable = false, unique = true, length = 50)
     private String username;
 
-    @Column(name = "email", nullable = false, unique = true, length = 120)
+    @Column(name = "Email", nullable = false, unique = true, length = 120)
     private String email;
 
-    @Column(name = "phone", nullable = false, unique = true, length = 15)
+    @Column(name = "SoDienThoai", nullable = false, unique = true, length = 15)
     private String phone;
 
-    @Column(name = "dob")
+    @Column(name = "NgaySinh")
     private LocalDate dob;
 
-    @Column(name = "gender", length = 20)
+    @Column(name = "GioiTinh", length = 20)
     private String gender;
 
-    @Column(name = "password_hash", nullable = false, length = 100)
+    @Column(name = "MatKhauBam", nullable = false, length = 100)
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, length = 20)
+    @Column(name = "LoaiTaiKhoan", nullable = false, length = 20)
     private Role role;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Column(name = "TrangThai", nullable = false, length = 20)
     private UserStatus status = UserStatus.ACTIVE;
 
-    @Column(name = "failed_attempts", nullable = false)
+    @Column(name = "SoLanDangNhapSai", nullable = false)
     private int failedAttempts = 0;
 
-    @Column(name = "lock_until")
+    @Column(name = "KhoaDen")
     private LocalDateTime lockUntil;
 
-    @Column(name = "deleted_at")
+    @Column(name = "NgayXoa")
     private LocalDateTime deletedAt;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "NgayTao", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "NgayCapNhat", nullable = false)
     private LocalDateTime updatedAt;
 
     @PrePersist
