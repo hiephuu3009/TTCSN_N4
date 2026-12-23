@@ -5,32 +5,33 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "audit_logs")
+@Table(name = "NHATKYQUANTRI")
 public class AuditLog {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "MaNhatKy")
     private Long id;
 
-    @Column(name = "actor_id")
+    @Column(name = "MaNguoiThucHien")
     private Long actorId;
 
-    @Column(name = "action", nullable = false, length = 80)
+    @Column(name = "HanhDong", nullable = false, length = 80)
     private String action;
 
-    @Column(name = "target_type", nullable = false, length = 60)
+    @Column(name = "LoaiDoiTuong", nullable = false, length = 60)
     private String targetType;
 
-    @Column(name = "target_id")
+    @Column(name = "MaDoiTuong")
     private Long targetId;
 
-    @Column(name = "reason", columnDefinition = "TEXT")
+    @Column(name = "LyDo", columnDefinition = "TEXT")
     private String reason;
 
-    @Column(name = "ip_address", length = 64)
+    @Column(name = "DiaChiIP", length = 64)
     private String ipAddress;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "NgayTao", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @PrePersist

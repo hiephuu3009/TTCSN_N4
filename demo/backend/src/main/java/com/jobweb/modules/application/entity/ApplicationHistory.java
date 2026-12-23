@@ -5,29 +5,30 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "application_histories")
+@Table(name = "LICHSUUNGTUYEN")
 public class ApplicationHistory {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "MaLichSu")
     private Long id;
 
-    @Column(name = "application_id", nullable = false)
+    @Column(name = "MaUngTuyen", nullable = false)
     private Long applicationId;
 
-    @Column(name = "actor_id")
+    @Column(name = "MaNguoiThucHien")
     private Long actorId;
 
-    @Column(name = "from_status", length = 20)
+    @Column(name = "TrangThaiCu", length = 20)
     private String fromStatus;
 
-    @Column(name = "to_status", nullable = false, length = 20)
+    @Column(name = "TrangThaiMoi", nullable = false, length = 20)
     private String toStatus;
 
-    @Column(name = "note", columnDefinition = "TEXT")
+    @Column(name = "GhiChu", columnDefinition = "TEXT")
     private String note;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "NgayTao", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @PrePersist

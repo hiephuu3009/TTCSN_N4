@@ -4,56 +4,56 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "employer_profiles")
+@Table(name = "NHATUYENDUNG")
 public class EmployerProfile {
 
     @Id
-    @Column(name = "user_id")
+    @Column(name = "MaNhaTuyenDung")
     private Long userId;
 
     @OneToOne(fetch = FetchType.LAZY)
     @MapsId
-    @JoinColumn(name = "user_id")
+    @JoinColumn(name = "MaNhaTuyenDung")
     private User user;
 
-    @Column(name = "company_name", nullable = false, length = 200)
+    @Column(name = "TenCongTy", nullable = false, length = 200)
     private String companyName;
 
-    @Column(name = "tax_code", nullable = false, unique = true, length = 20)
+    @Column(name = "MaSoThue", nullable = false, unique = true, length = 20)
     private String taxCode;
 
-    @Column(name = "representative", length = 120)
+    @Column(name = "NguoiDaiDien", length = 120)
     private String representative;
 
-    @Column(name = "industry_id")
+    @Column(name = "MaNganhNghe")
     private Long industryId;
 
-    @Column(name = "company_size", length = 60)
+    @Column(name = "QuyMoCongTy", length = 60)
     private String companySize;
 
-    @Column(name = "contact_email", length = 120)
+    @Column(name = "Email", length = 120)
     private String contactEmail;
 
-    @Column(name = "contact_phone", length = 15)
+    @Column(name = "SoDienThoai", length = 15)
     private String contactPhone;
 
-    @Column(name = "address", length = 255)
+    @Column(name = "DiaChi", length = 255)
     private String address;
 
-    @Column(name = "website", length = 255)
+    @Column(name = "Website", length = 255)
     private String website;
 
-    @Column(name = "logo_url", length = 500)
+    @Column(name = "DuongDanLogo", length = 500)
     private String logoUrl;
 
-    @Column(name = "description", columnDefinition = "TEXT")
+    @Column(name = "MoTa", columnDefinition = "TEXT")
     private String description;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "verification_status", nullable = false, length = 20)
+    @Column(name = "TrangThaiXacMinh", nullable = false, length = 20)
     private VerificationStatus verificationStatus = VerificationStatus.PENDING;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "NgayCapNhat", nullable = false)
     private LocalDateTime updatedAt;
 
     @PrePersist

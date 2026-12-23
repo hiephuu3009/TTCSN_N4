@@ -8,49 +8,50 @@ import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "cvs")
+@Table(name = "CV")
 public class Cv {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "MaCV")
     private Long id;
 
-    @Column(name = "seeker_id", nullable = false)
+    @Column(name = "MaUV", nullable = false)
     private Long seekerId;
 
-    @Column(name = "title", nullable = false, length = 180)
+    @Column(name = "TenCV", nullable = false, length = 180)
     private String title;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "cv_type", nullable = false, length = 20)
+    @Column(name = "LoaiCV", nullable = false, length = 20)
     private CvType cvType;
 
-    @Column(name = "template_code", nullable = false, length = 10)
+    @Column(name = "MaMau", nullable = false, length = 10)
     private String templateCode = "t0";
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "content_json", columnDefinition = "JSON")
+    @Column(name = "NoiDungJSON", columnDefinition = "JSON")
     private CvContent contentJson;
 
-    @Column(name = "file_url", length = 500)
+    @Column(name = "DuongDanFile", length = 500)
     private String fileUrl;
 
-    @Column(name = "file_name", length = 255)
+    @Column(name = "TenTep", length = 255)
     private String fileName;
 
-    @Column(name = "is_default", nullable = false)
+    @Column(name = "MacDinh", nullable = false)
     private boolean isDefault = false;
 
-    @Column(name = "is_public", nullable = false)
+    @Column(name = "CongKhai", nullable = false)
     private boolean isPublic = false;
 
-    @Column(name = "deleted_at")
+    @Column(name = "NgayXoa")
     private LocalDateTime deletedAt;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "NgayTao", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "NgayCapNhat", nullable = false)
     private LocalDateTime updatedAt;
 
     @PrePersist

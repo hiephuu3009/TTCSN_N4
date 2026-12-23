@@ -23,10 +23,10 @@ public record JobSearchCriteria(
 ) {
 
     public enum JobSort {
-        NEWEST("newest", "j.created_at DESC, j.id DESC"),
-        SALARY_DESC("salary_desc", "j.salary_max DESC, j.id DESC"),
-        SALARY_ASC("salary_asc", "j.salary_min ASC, j.id DESC"),
-        DEADLINE("deadline", "j.deadline ASC, j.id DESC");
+        NEWEST("newest", "j.NgayDang DESC, j.MaTin DESC"),
+        SALARY_DESC("salary_desc", "j.LuongToiDa DESC, j.MaTin DESC"),
+        SALARY_ASC("salary_asc", "j.LuongToiThieu ASC, j.MaTin DESC"),
+        DEADLINE("deadline", "j.HanNopHoSo ASC, j.MaTin DESC");
 
         private final String code;
         private final String orderBy;
